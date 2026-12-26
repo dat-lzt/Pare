@@ -25,18 +25,18 @@ packages/contracts/ # 共享 IPC 命令名、DTO、错误码枚举与设置 sche
 engines/            # 跨平台引擎清单（manifest.json）
 scripts/            # stage-engines.py / bench.py / check.sh / make-dmg.sh
 .github/workflows/  # ci.yml（质量门闩）与 release.yml（macOS + Windows 打包）
-docs/prd/           # 单一事实源 PRD 与 IPC 契约
-docs/stitch/        # Stitch 设计稿映射清单
-.stitch/            # Stitch 项目元数据与 HTML 快照
-DESIGN.md           # 深/浅双主题语义 token 与视觉规范
+docs/contracts/    # IPC 契约与错误码/文案对照表（随代码同提交演进）
+docs/superpowers/   # 研发实施计划
+.kb.json            # 知识库联动元信息（不含私有路径）
 AGENTS.md           # 研发硬门闩与产品红线
 ```
 
 ## 研发与文档
 
 - 研发硬门闩：[`AGENTS.md`](AGENTS.md)
-- 产品需求与契约：[`docs/prd/README.md`](docs/prd/README.md)
-- 设计系统：[`DESIGN.md`](DESIGN.md)（Stitch 项目：[Pare v2 Desktop](https://stitch.google.com/projects/16851520190268387529)）
+- IPC 契约：[`docs/contracts/02-ipc-contract.md`](docs/contracts/02-ipc-contract.md)
+- 文案与错误码对照表：[`docs/contracts/03-i18n-copy-and-errors.md`](docs/contracts/03-i18n-copy-and-errors.md)
+- Stitch 项目：[Pare v2 Desktop](https://stitch.google.com/projects/16851520190268387529)（完整 PRD、`DESIGN.md` 与 Stitch 快照由维护者知识库 `pare` 项目维护）
 
 ## 本地开发
 
