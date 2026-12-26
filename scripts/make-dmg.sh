@@ -1,24 +1,43 @@
 #!/bin/bash
-# 用 hdiutil 做磁盘映像。不调用访达，因此不需要「自动化」权限。
+# Create macOS DMG using hdiutil (no Finder Automation permission required).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CONF="$ROOT/src-tauri/tauri.conf.json"
-APP_DIR="$ROOT/src-tauri/target/release/bundle/macos"
-OUT_DIR="$ROOT/src-tauri/target/release/bundle/dmg"
+TAURI_DIR="$ROOT/apps/desktop/src-tauri"
+CONF="$TAURI_DIR/tauri.conf.json"
+
+TARGET_ARG="${1:-}"
+if [[ -n "$TARGET_ARG" ]]; then
+  BUNDLE_ROOT="$TAURI_DIR/target/$TARGET_ARG/release/bundle"
+else
+  BUNDLE_ROOT="$TAURI_DIR/target/release/bundle"
+fi
+
+APP_DIR="$BUNDLE_ROOT/macos"
+OUT_DIR="$BUNDLE_ROOT/dmg"
 
 NAME="$(python3 -c "import json; print(json.load(open('$CONF'))['productName'])")"
 VERSION="$(python3 -c "import json; print(json.load(open('$CONF'))['version'])")"
-case "$(uname -m)" in
-  arm64) ARCH=aarch64 ;;
-  *) ARCH="$(uname -m)" ;;
-esac
+
+if [[ -n "$TARGET_ARG" ]]; then
+  case "$TARGET_ARG" in
+    aarch64-*) ARCH="aarch64" ;;
+    x86_64-*) ARCH="x64" ;;
+    *) ARCH="$TARGET_ARG" ;;
+  esac
+else
+  case "$(uname -m)" in
+    arm64) ARCH="aarch64" ;;
+    x86_64) ARCH="x64" ;;
+    *) ARCH="$(uname -m)" ;;
+  esac
+fi
 
 APP="$APP_DIR/$NAME.app"
 DMG="$OUT_DIR/${NAME}_${VERSION}_${ARCH}.dmg"
 
 if [[ ! -d "$APP" ]]; then
-  echo "找不到 $APP" >&2
+  echo "App bundle not found: $APP" >&2
   exit 1
 fi
 
@@ -31,4 +50,4 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 rm -f "$DMG"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
-echo "磁盘映像：$DMG"
+echo "Created DMG: $DMG"

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1080, initial-scale=1.0">
+  <title>W2 · 主工作台（处理中 · 深色）— Pare</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border-radius: 9999px; background: #5e6ad2; border: 2px solid #f2f4f7; cursor: pointer; }
+  </style>
+</head>
+<body class="bg-light-bg dark:bg-dark-bg text-light-text-primary dark:text-dark-text-primary font-body antialiased">
+  <div class="min-h-screen flex flex-col bg-light-bg dark:bg-dark-bg">
+    <!-- Top Bar 48px -->
+    <header class="h-topbar shrink-0 px-lg flex items-center justify-between border-b border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface">
+      <div class="flex items-center gap-md">
+        <div class="flex items-center gap-sm">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="16" height="16" rx="4" stroke="#5e6ad2" stroke-width="1.5"/>
+            <path d="M6.5 13.5L13.5 6.5M6.5 6.5H10.5M9.5 13.5H13.5" stroke="#f2f4f7" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span data-design-text-token="title-md" class="font-title text-title-md tracking-tight">Pare</span>
+        </div>
+        <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-light-surface-raised dark:bg-dark-surface-raised border border-light-border dark:border-dark-border text-light-text-secondary dark:text-dark-text-secondary font-label text-label-sm">
+          <span class="w-1.5 h-1.5 rounded-pill bg-light-success dark:bg-dark-success"></span>
+          <span data-design-text-token="label-sm">本地 · 离线</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-xs">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button"
+          class="inline-flex items-center justify-center gap-xs px-sm h-7 rounded-xs text-light-text-secondary dark:text-dark-text-secondary hover:bg-light-hover dark:hover:bg-dark-hover font-label text-label-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-sm">设置</span>
+        </button>
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button"
+          class="inline-flex items-center justify-center gap-xs px-sm h-7 rounded-xs text-light-text-secondary dark:text-dark-text-secondary hover:bg-light-hover dark:hover:bg-dark-hover font-label text-label-sm">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+          <span data-design-text-token="label-sm">关于</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Slim Preflight Warning Strip -->
+    <div class="px-lg py-xs bg-light-warning-soft dark:bg-dark-warning-soft border-b border-light-border dark:border-dark-border flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <span class="material-symbols-outlined text-[15px] text-light-warning dark:text-dark-warning" aria-hidden="true">warning</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-warning dark:text-dark-warning">检测到缺少引擎 svgcleaner，同格式 SVG 将原样复制</span>
+      </div>
+      <button type="button" aria-label="关闭提示" class="inline-flex items-center justify-center w-6 h-6 rounded-xs text-light-warning dark:text-dark-warning hover:bg-dark-hover">
+        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">close</span>
+      </button>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex min-h-0">
+      <!-- Left Queue Area -->
+      <section class="flex-1 flex flex-col min-w-0">
+        <!-- Drop-more bar + Summary -->
+        <div class="px-lg pt-md pb-sm flex flex-col gap-sm border-b border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-sm">
+              <button type="button" class="inline-flex items-center gap-xs px-sm h-7 rounded-xs border border-dashed border-light-border-strong dark:border-dark-border-strong bg-light-surface-sunken dark:bg-dark-surface-sunken text-light-text-secondary dark:text-dark-text-secondary hover:text-light-text-primary dark:hover:text-dark-text-primary font-label text-label-sm">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">add</span>
+                <span data-design-text-token="label-sm">继续拖入或选择</span>
+              </button>
+            </div>
+            <div class="flex items-center gap-sm font-mono text-mono-sm tabular-nums text-light-text-secondary dark:text-dark-text-secondary">
+              <span data-design-text-token="mono-sm">6 张</span>
+              <span class="text-dark-text-muted">·</span>
+              <span data-design-text-token="mono-sm">12.4 MB</span>
+              <span class="text-dark-text-muted">·</span>
+              <span data-design-text-token="mono-sm" class="text-light-text-primary dark:text-dark-text-primary">处理中 3/6</span>
+              <span class="text-dark-text-muted">·</span>
+              <span data-design-text-token="mono-sm" class="text-light-success dark:text-dark-success">已省下 3.2 MB</span>
+            </div>
+          </div>
+          <!-- Progress Track -->
+          <div class="w-full h-1 rounded-pill bg-light-surface-sunken dark:bg-dark-surface-sunken overflow-hidden">
+            <div class="h-full w-1/2 bg-light-accent dark:bg-dark-accent rounded-pill"></div>
+          </div>
+        </div>
+
+        <!-- Queue Data Table -->
+        <div class="flex-1 overflow-auto bg-light-bg dark:bg-dark-bg">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 bg-light-surface-raised dark:bg-dark-surface-raised border-b border-light-border dark:border-dark-border z-10">
+              <tr>
+                <th scope="col" class="w-9 px-md py-sm">
+                  <input type="checkbox" checked aria-label="全选" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent">
+                </th>
+                <th scope="col" class="px-sm py-sm"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">文件</span></th>
+                <th scope="col" class="px-sm py-sm"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">尺寸</span></th>
+                <th scope="col" class="px-sm py-sm text-right"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">原大小</span></th>
+                <th scope="col" class="px-sm py-sm text-right"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">结果</span></th>
+                <th scope="col" class="px-sm py-sm text-right"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">变化</span></th>
+                <th scope="col" class="px-sm py-sm"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">状态</span></th>
+                <th scope="col" class="px-md py-sm text-right"><span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">操作</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-border dark:divide-dark-border">
+              <!-- Row 1 -->
+              <tr class="hover:bg-dark-hover">
+                <td class="px-md py-sm"><input type="checkbox" checked aria-label="选择 活动/封面.jpg" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent"></td>
+                <td class="px-sm py-sm">
+                  <div class="flex items-center gap-sm">
+                    <div class="w-8 h-8 rounded-xs shrink-0 border border-dark-border overflow-hidden bg-gradient-to-br from-dark-accent via-dark-surface-raised to-dark-info"></div>
+                    <div class="min-w-0">
+                      <div data-design-text-token="body-md" class="font-body text-body-md text-dark-text-primary truncate">活动/封面.jpg</div>
+                      <div data-design-text-token="mono-xs" class="font-mono text-mono-xs text-dark-text-muted">JPG → WEBP · cwebp</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-sm py-sm font-mono text-mono-xs tabular-nums text-dark-text-secondary whitespace-nowrap">2400×1600 → 1600×1067</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">4.8 MB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-primary whitespace-nowrap">1.1 MB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-success whitespace-nowrap">-77%</td>
+                <td class="px-sm py-sm whitespace-nowrap">
+                  <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-dark-success-soft text-dark-success font-label text-label-sm">完成</span>
+                </td>
+                <td class="px-md py-sm text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-xs">
+                    <button type="button" class="px-sm h-6 rounded-xs bg-dark-surface-raised border border-dark-border text-dark-text-secondary hover:text-dark-text-primary font-label text-label-sm">定位</button>
+                    <button type="button" class="px-sm h-6 rounded-xs bg-dark-surface-raised border border-dark-border text-dark-text-secondary hover:text-dark-text-primary font-label text-label-sm">另存</button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 2 -->
+              <tr class="hover:bg-dark-hover">
+                <td class="px-md py-sm"><input type="checkbox" checked aria-label="选择 界面/图标.png" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent"></td>
+                <td class="px-sm py-sm">
+                  <div class="flex items-center gap-sm">
+                    <div class="w-8 h-8 rounded-xs shrink-0 border border-dark-border bg-dark-surface-raised flex items-center justify-center">
+                      <div class="w-4 h-4 rounded-xs bg-dark-accent"></div>
+                    </div>
+                    <div class="min-w-0">
+                      <div data-design-text-token="body-md" class="font-body text-body-md text-dark-text-primary truncate">界面/图标.png</div>
+                      <div data-design-text-token="mono-xs" class="font-mono text-mono-xs text-dark-text-muted">PNG · oxipng</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-sm py-sm font-mono text-mono-xs tabular-nums text-dark-text-secondary whitespace-nowrap">512×512</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">240 KB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-primary whitespace-nowrap">118 KB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-success whitespace-nowrap">-51%</td>
+                <td class="px-sm py-sm whitespace-nowrap">
+                  <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-dark-success-soft text-dark-success font-label text-label-sm">完成</span>
+                </td>
+                <td class="px-md py-sm text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-xs">
+                    <button type="button" class="px-sm h-6 rounded-xs bg-dark-surface-raised border border-dark-border text-dark-text-secondary hover:text-dark-text-primary font-label text-label-sm">定位</button>
+                  </div>
+                </td>
+              </tr>
+
+              <!-- Row 3 -->
+              <tr class="hover:bg-dark-hover">
+                <td class="px-md py-sm"><input type="checkbox" aria-label="选择 界面/旧图.jpg" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent"></td>
+                <td class="px-sm py-sm">
+                  <div class="flex items-center gap-sm">
+                    <div class="w-8 h-8 rounded-xs shrink-0 border border-dark-border bg-gradient-to-tr from-dark-surface-sunken to-dark-hover"></div>
+                    <div class="min-w-0">
+                      <div data-design-text-token="body-md" class="font-body text-body-md text-dark-text-primary truncate">界面/旧图.jpg</div>
+                      <div data-design-text-token="mono-xs" class="font-mono text-mono-xs text-dark-text-muted">JPG · 已是最优</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-sm py-sm font-mono text-mono-xs tabular-nums text-dark-text-secondary whitespace-nowrap">1200×800</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">310 KB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">310 KB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-muted whitespace-nowrap">0%</td>
+                <td class="px-sm py-sm whitespace-nowrap">
+                  <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-dark-surface-raised border border-dark-border text-dark-text-secondary font-label text-label-sm">未变小</span>
+                </td>
+                <td class="px-md py-sm text-right"></td>
+              </tr>
+
+              <!-- Row 4: Processing -->
+              <tr class="bg-dark-surface">
+                <td class="px-md py-sm"><input type="checkbox" checked aria-label="选择 海报/大图.png" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent"></td>
+                <td class="px-sm py-sm">
+                  <div class="flex items-center gap-sm">
+                    <div class="w-8 h-8 rounded-xs shrink-0 border border-dark-border bg-gradient-to-b from-dark-accent-soft to-dark-surface-raised"></div>
+                    <div class="min-w-0">
+                      <div data-design-text-token="body-md" class="font-body text-body-md text-dark-text-primary truncate">海报/大图.png</div>
+                      <div data-design-text-token="mono-xs" class="font-mono text-mono-xs text-dark-text-muted">PNG → WEBP</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-sm py-sm font-mono text-mono-xs tabular-nums text-dark-text-secondary whitespace-nowrap">3840×2160</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">5.6 MB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-muted whitespace-nowrap">—</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-muted whitespace-nowrap">—</td>
+                <td class="px-sm py-sm whitespace-nowrap">
+                  <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-dark-accent-soft text-dark-info font-label text-label-sm">处理中</span>
+                </td>
+                <td class="px-md py-sm text-right"></td>
+              </tr>
+
+              <!-- Row 5: Failed -->
+              <tr class="hover:bg-dark-hover">
+                <td class="px-md py-sm"><input type="checkbox" aria-label="选择 演示/动画.gif" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent"></td>
+                <td class="px-sm py-sm">
+                  <div class="flex items-center gap-sm">
+                    <div class="w-8 h-8 rounded-xs shrink-0 border border-dark-border bg-dark-danger-soft flex items-center justify-center">
+                      <span class="material-symbols-outlined text-[16px] text-dark-danger" aria-hidden="true">gif</span>
+                    </div>
+                    <div class="min-w-0">
+                      <div data-design-text-token="body-md" class="font-body text-body-md text-dark-text-primary truncate">演示/动画.gif</div>
+                      <div data-design-text-token="body-sm" class="font-body text-body-sm text-dark-danger truncate">动画不能变成单张静图</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-sm py-sm font-mono text-mono-xs tabular-nums text-dark-text-secondary whitespace-nowrap">800×600</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">1.2 MB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-muted whitespace-nowrap">—</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-muted whitespace-nowrap">—</td>
+                <td class="px-sm py-sm whitespace-nowrap">
+                  <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-dark-danger-soft text-dark-danger font-label text-label-sm">失败</span>
+                </td>
+                <td class="px-md py-sm text-right whitespace-nowrap">
+                  <button type="button" class="px-sm h-6 rounded-xs bg-dark-surface-raised border border-dark-border text-dark-text-primary hover:bg-dark-hover font-label text-label-sm">重试</button>
+                </td>
+              </tr>
+
+              <!-- Row 6: Larger warning -->
+              <tr class="hover:bg-dark-hover">
+                <td class="px-md py-sm"><input type="checkbox" checked aria-label="选择 导出/封面.jpg" class="h-3.5 w-3.5 rounded-xs border-dark-border-strong bg-dark-surface-sunken text-dark-accent"></td>
+                <td class="px-sm py-sm">
+                  <div class="flex items-center gap-sm">
+                    <div class="w-8 h-8 rounded-xs shrink-0 border border-dark-border bg-gradient-to-br from-dark-warning-soft to-dark-surface-raised"></div>
+                    <div class="min-w-0">
+                      <div data-design-text-token="body-md" class="font-body text-body-md text-dark-text-primary truncate">导出/封面.jpg</div>
+                      <div data-design-text-token="mono-xs" class="font-mono text-mono-xs text-dark-text-muted">JPG → PNG · 体积变大</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-sm py-sm font-mono text-mono-xs tabular-nums text-dark-text-secondary whitespace-nowrap">1200×800</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-secondary whitespace-nowrap">240 KB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-text-primary whitespace-nowrap">510 KB</td>
+                <td class="px-sm py-sm text-right font-mono text-mono-sm tabular-nums text-dark-warning whitespace-nowrap">+112%</td>
+                <td class="px-sm py-sm whitespace-nowrap">
+                  <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-pill bg-dark-success-soft text-dark-success font-label text-label-sm">完成</span>
+                </td>
+                <td class="px-md py-sm text-right"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Right Control Rail 304px (Locked state) -->
+      <aside class="w-rail shrink-0 border-l border-dark-border bg-dark-surface flex flex-col divide-y divide-dark-border">
+        <div class="px-lg py-sm bg-dark-surface-raised flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[15px] text-dark-text-secondary" aria-hidden="true">lock</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-text-secondary">处理中，修改下轮生效</span>
+        </div>
+
+        <div class="p-lg flex flex-col gap-sm opacity-65">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">输出格式</span>
+          <div class="grid grid-cols-4 gap-xs p-xs rounded-sm bg-dark-surface-sunken border border-dark-border">
+            <button type="button" class="h-7 rounded-xs font-label text-label-sm text-dark-text-secondary">原格式</button>
+            <button type="button" class="h-7 rounded-xs font-label text-label-sm text-dark-text-secondary">WebP</button>
+            <button type="button" class="h-7 rounded-xs bg-dark-accent text-dark-on-accent font-label text-label-sm font-medium">JPEG</button>
+            <button type="button" class="h-7 rounded-xs font-label text-label-sm text-dark-text-secondary">PNG</button>
+          </div>
+        </div>
+
+        <div class="p-lg flex flex-col gap-md opacity-65">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">质量预设</span>
+          <div class="grid grid-cols-3 gap-xs">
+            <button type="button" class="h-8 rounded-xs border border-dark-accent bg-dark-accent-soft text-dark-text-primary font-label text-label-sm">照片</button>
+            <button type="button" class="h-8 rounded-xs border border-dark-border bg-dark-surface-raised text-dark-text-secondary font-label text-label-sm">截图</button>
+            <button type="button" class="h-8 rounded-xs border border-dark-border bg-dark-surface-raised text-dark-text-secondary font-label text-label-sm">只换格式</button>
+          </div>
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-text-secondary">自定义质量</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums text-dark-text-primary">82</span>
+            </div>
+            <input type="range" min="1" max="100" value="82" aria-label="自定义质量" class="w-full h-1 bg-dark-surface-sunken rounded-pill">
+          </div>
+        </div>
+
+        <div class="p-lg flex flex-col gap-md opacity-65">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-text-secondary">尺寸缩放</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-text-muted">绝不放大</span>
+          </div>
+          <div class="grid grid-cols-5 gap-xs p-xs rounded-sm bg-dark-surface-sunken border border-dark-border">
+            <button type="button" class="h-7 rounded-xs text-dark-text-secondary font-label text-label-sm">关闭</button>
+            <button type="button" class="h-7 rounded-xs text-dark-text-secondary font-label text-label-sm">限宽</button>
+            <button type="button" class="h-7 rounded-xs text-dark-text-secondary font-label text-label-sm">限高</button>
+            <button type="button" class="h-7 rounded-xs bg-dark-surface-raised text-dark-text-primary border border-dark-border font-label text-label-sm">长边</button>
+            <button type="button" class="h-7 rounded-xs text-dark-text-secondary font-label text-label-sm">%</button>
+          </div>
+          <div class="flex items-center gap-sm">
+            <input type="text" value="1600" readonly aria-label="长边像素"
+              class="flex-1 h-8 px-sm rounded-xs bg-dark-surface-sunken border border-dark-border font-mono text-mono-sm tabular-nums text-dark-text-primary">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-text-secondary">px</span>
+          </div>
+        </div>
+
+        <!-- Context Warning Callout -->
+        <div class="p-lg">
+          <div class="p-md rounded-xs bg-dark-warning-soft border border-dark-border flex items-start gap-sm">
+            <span class="material-symbols-outlined text-[16px] text-dark-warning shrink-0 mt-0.5" aria-hidden="true">info</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-warning">透明区域会铺成白底</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Action Bar 56px -->
+    <footer class="h-actionbar shrink-0 px-lg flex items-center justify-between border-t border-dark-border bg-dark-surface">
+      <div class="flex items-center gap-sm min-w-0">
+        <span class="px-sm py-0.5 rounded-xs bg-dark-accent-soft text-dark-info font-label text-label-sm shrink-0">自动</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-text-secondary truncate">已自动设为旁边的「活动-pare」</span>
+        <button type="button" class="text-dark-info hover:underline font-label text-label-sm shrink-0">恢复默认</button>
+      </div>
+
+      <div class="flex items-center gap-sm shrink-0">
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button"
+          class="inline-flex items-center justify-center px-md h-8 rounded-xs bg-dark-surface-raised border border-dark-border text-dark-text-primary hover:bg-dark-hover font-label text-label-sm">
+          <span data-design-text-token="label-sm">取消</span>
+        </button>
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button"
+          class="inline-flex items-center justify-center px-lg h-8 rounded-xs bg-dark-accent text-dark-on-accent font-label text-label-sm">
+          <span data-design-text-token="label-sm" class="font-mono tabular-nums">处理中 3/6</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

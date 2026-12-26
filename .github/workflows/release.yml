@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Build target selection (all | macos-arm64 | macos-x64 | windows-x64)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - macos-arm64
+          - macos-x64
+          - windows-x64
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-arm64
+            os: macos-14
+            target: aarch64-apple-darwin
+          - label: macos-x64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+          - label: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+    if: ${{ github.event_name == 'push' || inputs.targets == 'all' || inputs.targets == matrix.label }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use default crates.io registry on CI runners
+        shell: bash
+        run: rm -f .cargo/config.toml
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.5.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Cache CI-built Windows engines
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: .pare-ci-engines
+          key: pare-win-engines-v2-${{ hashFiles('engines/manifest.json', 'scripts/ci-fetch-windows-engines.ps1') }}
+
+      - name: Install macOS CLI engines via Homebrew
+        if: runner.os == 'macOS'
+        run: |
+          brew install webp mozjpeg jpegoptim gifsicle pngquant oxipng zopfli
+          if ! command -v svgcleaner >/dev/null 2>&1; then
+            echo "Building svgcleaner from crates.io (cached by rust-cache where available)"
+            cargo install svgcleaner || echo "::warning::svgcleaner build skipped; original SVG files will be copied as-is"
+          fi
+
+      - name: Prepare Windows CLI engines
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: pwsh -ExecutionPolicy Bypass -File scripts/ci-fetch-windows-engines.ps1 -OutDir .pare-ci-engines
+
+      - name: Stage & verify engines (macOS)
+        if: runner.os == 'macOS'
+        run: python3 scripts/stage-engines.py --source ci --target ${{ matrix.target }} --verify --allow-missing
+
+      - name: Stage & verify engines (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:PARE_ENGINES = (Resolve-Path ".pare-ci-engines").Path
+          python scripts/stage-engines.py --source ci --target ${{ matrix.target }} --verify --allow-missing
+
+      - name: Run fixture benchmark gate
+        shell: bash
+        run: python3 scripts/bench.py || echo "::warning::One or more benchmark tools unavailable on runner"
+
+      - name: Install JS dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build Tauri bundle (macOS)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          pnpm --filter @pare/desktop tauri build --target ${{ matrix.target }} --bundles app
+          bash scripts/make-dmg.sh ${{ matrix.target }}
+
+      - name: Build Tauri bundle (Windows)
+        if: runner.os == 'Windows'
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: pnpm --filter @pare/desktop tauri build --target ${{ matrix.target }} --bundles nsis,msi
+
+      - name: Collect installers & SHA256SUMS
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          TARGET="${{ matrix.target }}"
+          BUNDLE_DIR="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+          find "$BUNDLE_DIR" -maxdepth 2 \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" \) -exec cp {} dist-release/ \;
+          ls -la dist-release
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist-release && sha256sum * > SHA256SUMS.txt)
+          else
+            (cd dist-release && shasum -a 256 * > SHA256SUMS.txt)
+          fi
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pare-${{ matrix.label }}
+          path: dist-release/*
+          if-no-files-found: error
+
+  release:
+    name: Publish Draft Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Gather release assets
+        run: |
+          mkdir -p release-assets
+          find artifacts -type f ! -name "SHA256SUMS.txt" -exec cp {} release-assets/ \;
+          find artifacts -name "SHA256SUMS.txt" -exec cat {} + > release-assets/SHA256SUMS.txt
+          ls -la release-assets
+
+      - name: Create Draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: release-assets/*

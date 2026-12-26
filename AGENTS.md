@@ -1,94 +1,112 @@
-# Pare 代理说明
+# Pare 代理说明与研发硬性约束（AGENTS.md）
 
-本地桌面应用：压图，或一次换成 WebP / JPEG / PNG。标识 `app.pare.desktop`。界面跟随系统语言，提供简体中文和 English，可在设置里改。产品名是英文 Pare。
+本文件固化 **Pare**（本地跨平台图片压缩与单次转码桌面应用，标识 `app.pare.desktop`）的需求、设计、契约、研发、测试与发布全流程。**任何新增功能、引擎调整、UI 迭代或打包改动，都必须按以下顺序推进，严禁跳过门闩直接写代码。**
 
-优先级：用户当前指令 > 本仓库正在用的代码 > `docs/`。文档和代码不一致时，以代码为准，不要把界面改回文档里的旧说法，除非用户明确要求。
+---
 
-## 不要做的事
+## 一、标准研发流程（不可跳步）
 
-- 不要改原图。结果只写到输出文件夹
-- 不要上传图片，不要加账号、统计、自动更新
-- 不要先有损再转码。换格式必须从原图编码一次
-- 同格式只在结果更小时替换，否则复制原图并标「未变小」
-- 不要覆盖已有输出。重名用 `-2`、`-3`
-- 取消不能留下半截输出文件
-- 不要修改、移动或重装 `/Applications/ImageOptim.app`，也不要重装 rustup
-- 不要改 MWeb 笔记库和 `/Users/lzt/Desktop/knowledge`
-- 未要求时不要提交 git，不要改 `docs/` 里的三份说明
+1. **PRD 先行（`docs/prd/`）**
+   - 在对应子目录（`core/`、`pipeline/`、`release/`）新增或更新编号文档，并同步更新 [`docs/prd/README.md`](docs/prd/README.md)。
+   - 必须明确：背景与问题、目标与边界（明确不做项）、业务规则/计算口径、IPC 契约变更、交互与验收标准。
+   - **压缩引擎 / 编码参数改动强制走基准门闩**：必须用真实夹具样图集合（照片 JPEG、透明 PNG、带字截图 PNG、动画 GIF、静态/动画 WebP、无尺寸 SVG、已最优小 PNG）验证体积变化、像素尺寸、解码正确性与耗时；无收益或破坏画质的改动直接标注「已废弃 / 不开发」。
+   - **格式流水线独立成模约束**：每个编码/优化引擎适配必须独立成模块，仅共享纯领域结构、参数校验与可中断进程执行器；严禁跨格式拼装胶水代码（例如先有损压缩再转码）。
+2. **设计对齐（`DESIGN.md` + Stitch）**
+   - 动 UI 前必须先读根目录 [`DESIGN.md`](DESIGN.md)，严格遵循「精致暗色精密工具风（默认跟随系统，深/浅双主题）」规范与语义 token。
+   - 重要页面/弹窗/状态改动需同步记录到 Pare 专属 Stitch 项目及 `.stitch/`、`docs/stitch/`。
+3. **契约先行（`docs/prd/core/02-ipc-contract.md`）**
+   - 所有新增/修改 Tauri 命令、事件载荷、设置 schema、结构化错误码 `PareError`，必须同步更新：
+     - [`docs/prd/core/02-ipc-contract.md`](docs/prd/core/02-ipc-contract.md)
+     - [`docs/prd/core/03-i18n-copy-and-errors.md`](docs/prd/core/03-i18n-copy-and-errors.md)
+     - [`docs/prd/core/04-screen-state-matrix.md`](docs/prd/core/04-screen-state-matrix.md)（涉及状态流转时）
+     - `apps/desktop/src-tauri/permissions/app.toml` 与 `packages/contracts/` 共享类型定义
+4. **Spec → Plan → 分层实现**
+   - 较大改动先落 `docs/superpowers/specs/` 与 `docs/superpowers/plans/`，评审通过后再按任务分步推进。
+   - **Rust 后端（`apps/desktop/src-tauri/src/`）**：严格单向依赖 `commands/ → services/ → domain/ ← infra/`（`domain/` 零 I/O，纯规则与状态机），补齐单元测试与真实引擎集成测试。
+   - **Vue 前端（`apps/desktop/src/`）**：`features/ → components/ → composables/ → stores/ → lib/ → i18n/ + styles/`，复用语义 token，`messages/zh-CN.json` 与 `messages/en.json` 同步更新（严禁繁体中文）。
+5. **真实引擎联调 + 回归验收**
+   - 涉及外部 CLI 引擎、文件 I/O、IPC 载荷或跨平台路径的改动，**必须跑真实引擎夹具测试**，禁止仅靠 mock 或静默跳过断言通过。
+   - 提交前必须执行 `bash scripts/check.sh`（涵盖 `cargo test`、`cargo clippy`、`vue-tsc --noEmit`、`eslint`、`vitest`、`vite build`）。
+   - 改了窗口可见行为，必须在桌面窗口里实际点一遍（macOS 为 WKWebView，不是 Chromium；Windows 为 WebView2）。
 
-第一版不做：访达右键、AVIF、JPEG XL、改尺寸、裁切、水印、并排预览、命令行、HEIC / TIFF / BMP / PDF。
+---
 
-## 技术栈
+## 二、产品红线（绝对禁止）
 
-- 包管理：pnpm。Node 20 及以上
-- 界面：Vue 3.5、`<script setup>`、TypeScript、Vite、Pinia。没有 Vue Router，也没有 Tailwind
-- 窗口：Tauri 2。Mac 上是 WKWebView，不是 Chromium
-- 本机逻辑：Rust。入口 `src-tauri/src/lib.rs`
-- 开发地址：`http://127.0.0.1:1420`（`strictPort`）
+- **不改原图**：结果只写到输出文件夹，原图一个字节都不修改。
+- **不联网上传**：无账号、无云同步、无统计埋点、无自动更新；运行期不下载引擎。
+- **不二次有损**：换格式（或启用尺寸缩放）必须从原图只编码一次，禁止先跑 `jpegoptim` / `pngquant` / `gifsicle --lossy` 再转码。
+- **同格式不放大**：无缩放时，同格式仅在结果严格更小时替换，否则复制原图并标「未变小」。
+- **不覆盖已有输出**：重名使用 `-2`、`-3` 递增；不跟随输出路径里的符号链接写到输出根目录之外。
+- **取消不留半截文件**：先写 `.paretmp` 再原子重命名；取消必须立即中断子进程（含 stdout 捕获类引擎如 `cjpeg`）并清理临时目录。
+- **不改外部工具**：不要修改、移动或重装 `/Applications/ImageOptim.app`，不要重装 rustup，不要改 MWeb 笔记库和 `/Users/lzt/Desktop/knowledge`。
+- **不硬编码中文错误文案进 IPC**：后端一律返回结构化 `PareError { code, engine, detail, retryable }`，前端按 `i18n` 错误码表映射。
 
-启动：
+---
 
-```bash
-export PATH="$HOME/.cargo/bin:$PATH"
-pnpm tauri dev
+## 三、目录与层级结构
+
+```text
+Pare/
+├── apps/
+│   └── desktop/                  # Tauri 2 + Vue 3.5 + Rust 桌面端
+│       ├── src/                  # features / components / composables / stores / lib / i18n / styles
+│       ├── src-tauri/            # commands / services / domain / infra + permissions + icons
+│       ├── index.html
+│       ├── package.json
+│       └── vite.config.ts
+├── packages/
+│   └── contracts/                # IPC 命令名、DTO、错误码枚举与设置 schema 共享定义
+├── engines/
+│   └── manifest.json             # 跨平台引擎版本、来源、SHA-256、平台目标映射
+├── scripts/
+│   ├── stage-engines.py          # 本地 auto / CI 确定性引擎收集与冒烟验证
+│   ├── make-dmg.sh               # macOS DMG 生成脚本（CI / 本地兜底）
+│   ├── bench.py                  # 真实样图基准测试脚本
+│   └── check.sh                  # 一键全量质量门闩
+├── .github/
+│   └── workflows/
+│       ├── ci.yml                # PR / push 质量门闩与真实引擎冒烟
+│       └── release.yml           # macOS (arm64 + x64) & Windows (x64) 打包发布
+├── docs/
+│   ├── prd/                      # 单一事实源需求文档与 IPC 契约
+│   ├── stitch/                   # 页面清单与 Stitch 提示词映射
+│   └── superpowers/              # specs/ 与 plans/
+├── .stitch/                      # Stitch 项目元数据与导出快照
+├── AGENTS.md
+├── DESIGN.md
+└── README.md
 ```
 
-Cargo 源在 `.cargo/config.toml`，走 rsproxy。沙箱可能把 `CARGO_TARGET_DIR` 指到临时目录，开发二进制不一定在 `src-tauri/target`。
+---
 
-关掉窗口后 `tauri dev` 会退出。Vue / CSS 热更新即可。Rust、`src-tauri/permissions`、`src-tauri/capabilities`、`tauri.conf.json` 必须重新编译并重启，热更新不够。
+## 四、跨平台与 WKWebView / WebView2 纪律
 
-## 代码在哪
+- 传给 `invoke` 的数据必须经过 `lib/api.ts` 的 `plain()` 去响应式代理，避免 WKWebView 报 `The object can not be cloned.`。
+- 自定义分段按钮、开关与滑杆统一 `-webkit-appearance: none; appearance: none;`，所有 `<button>` 显式声明 `type="button"`。
+- 窗口保留 `acceptFirstMouse: true`（macOS 从访达拖入后首次点击即可命中「开始」）。
+- 主题采用 `data-theme="light" | "dark"`，未设置时跟随 `prefers-color-scheme`；深浅色都必须满足 `DESIGN.md` 对比度要求。
+- 路径拼接、扩展名大小写与可执行文件后缀（`.exe`）必须兼容 macOS 与 Windows，禁止写死 `/` 分隔符或 Unix 专属系统调用（Unix 专属代码使用 `#[cfg(unix)]`，Windows 使用 `#[cfg(windows)]`）。
+- 进程优先级：Unix 用 `setpriority`（nice +10），Windows 用 `BELOW_NORMAL_PRIORITY_CLASS`。
 
-| 路径 | 作用 |
-|---|---|
-| `src/App.vue` | 主窗口：格式、质量、输出、列表 |
-| `src/stores/batch.ts` | 列表、输出目录、开始 / 取消 |
-| `src/api.ts` | `invoke` 封装。传给 Rust 的对象先用 `plain()` |
-| `src/styles.css` | 系统风格和深色变量。深色跟随系统，没有应用内开关 |
-| `src-tauri/src/scan.rs` | 扫描、默认输出、路径是否嵌在输入里 |
-| `src-tauri/src/pipeline.rs` | 同格式优化和一次转码 |
-| `src-tauri/src/batch.rs` | 队列、并发、取消 |
-| `src-tauri/src/engines.rs` | 查找并启动引擎 |
-| `src-tauri/permissions/app.toml` | 本应用命令白名单 |
-| `src-tauri/capabilities/default.json` | 窗口权限，要引用上面的 identifier |
+---
 
-当前命令（新增命令必须同时写进 `permissions/app.toml` 的 `commands.allow`，并重新编译）：
-
-`default_output`、`inspect`、`validate_output`、`load_settings`、`save_settings`、`engine_versions`、`start_batch`、`enqueue_jobs`、`cancel_batch`、`remove_waiting`、`open_output`、`save_copy`、`export_zip`、`read_preview`、`read_thumbnail`。
-
-进度事件是 `file-updated` 和 `batch-finished`。文档里的 `pick_inputs`、`file-started` 没有实现。选文件用对话框插件，在前端完成。
-
-## 已经定下来的行为
-
-- 默认输出格式 WebP，质量「照片」，「再压小」关闭，并发 4（范围 1–8）
-- 质量 id 仍是 `photo` / `ui` / `lossless`。界面文案：照片、截图；`lossless` 在保持原格式时显示「画质不变」，换格式时显示「只换格式」
-- 「只换格式」：WebP 无损，PNG 不再跑 oxipng，JPEG 用 `cjpeg -quality 100`。不要再禁用 JPEG，也不要自动改回 WebP
-- 启动时输出目录是「文档 / Pare Output」。用户没手动选过、且一次只拖入一个文件夹时，改成同级 `名字-pare`。当时输出是空的，要给出可见提示
-- 打开输出文件夹用自定义命令 `open_output`：先 `create_dir_all`，再 `tauri_plugin_opener::open_path`。不要改回前端 `openPath`，`opener:default` 不允许打开任意路径
-- 引擎查找顺序见 `engines.rs` 的 `candidate_dirs`。`pnpm dist` 会先跑 `scripts/stage-engines.py`，把 macOS 引擎拷进 `src-tauri/resources/engines/` 再打进 `.app`。该目录被 gitignore。不要改 ImageOptim.app 本身
-- 动画 GIF 转 JPEG / PNG 失败，文案「动画不能变成单张静图」，除非打开「只用第一帧」。GIF 转 WebP 保留动画
-- 透明图转 JPEG 铺白底并警告。JPEG 转 PNG 警告文件通常变大
-
-## 改界面时
-
-Mac 的 WKWebView 会画出系统按钮和滑杆。分段按钮和滑杆要 `-webkit-appearance: none`。选中段用负 margin 铺满，否则蓝底缩在边框里面。
-
-`color-scheme: light dark`，深色写在 `@media (prefers-color-scheme: dark)`。不要假设用户当前是深色。
-
-窗口配置里的 `acceptFirstMouse` 要保留。从访达拖进来之后，第一次点击必须能点到「开始」。
-
-传给 `invoke` 的数据不能是 Vue / Pinia 代理，否则 WebKit 报 `The object can not be cloned.` 继续走 `api.ts` 的 `plain()`。
-
-按钮用 `type="button"`。不要为了统一风格去引入组件库。
-
-程序坞图标：开发模式直接跑二进制时，`set_dock_icon()` 负责。打包后的 `.app` 用 `src-tauri/icons/icon.icns`。
-
-## 测试
+## 五、常用命令
 
 ```bash
+# 本地开发
 export PATH="$HOME/.cargo/bin:$PATH"
-cargo test --manifest-path src-tauri/Cargo.toml
-pnpm build
+pnpm --filter @pare/desktop tauri dev
+
+# 一键质量门闩
+bash scripts/check.sh
+
+# 本地引擎收集与样图基准
+python3 scripts/stage-engines.py --source auto
+python3 scripts/bench.py
+
+# 仅打前端类型与生产包
+pnpm --filter @pare/desktop build
 ```
 
-改了窗口里能看见的行为，要在桌面窗口里点一遍，不要只看浏览器里的 1420。浏览器没有 Tauri，开始按钮是灰的。
+> 说明：`src-tauri/resources/engines/` 体积大，已被 `.gitignore` 忽略。不要在未要求时提交 git。

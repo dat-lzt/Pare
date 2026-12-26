@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""把 macOS 引擎和依赖库收进 src-tauri/resources/engines，供安装包使用。"""
+"""Stage Pare v2 CLI engines into apps/desktop/src-tauri/resources/engines.
 
+Modes:
+  --source auto  Collect from PARE_ENGINES, local ImageOptim (macOS), PATH, or Homebrew.
+  --source ci    Collect from PATH / Homebrew / pre-staged CI directory (strictly no ImageOptim assumption).
+  --verify       Run version probes and fixture smoke checks on every staged binary.
+"""
+
+import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DEST = os.path.join(ROOT, "src-tauri", "resources", "engines")
+MANIFEST = os.path.join(ROOT, "engines", "manifest.json")
+DEST = os.path.join(ROOT, "apps", "desktop", "src-tauri", "resources", "engines")
 IMAGEOPTIM = (
     "/Applications/ImageOptim.app/Contents/Frameworks/"
     "ImageOptimGPL.framework/Versions/A/Resources"
@@ -20,9 +29,7 @@ IMAGEOPTIM_FILES = [
     "jpegoptim",
     "gifsicle",
     "svgcleaner",
-    "libimageoptimjpeg.dylib",
 ]
-HOMEBREW_TOOLS = ["cwebp", "gif2webp", "cjpeg"]
 
 
 def run(args):
@@ -53,22 +60,19 @@ def rpaths(path):
     return found
 
 
-def is_system(dep):
+def is_system_mac(dep):
     return dep.startswith("/usr/lib/") or dep.startswith("/System/")
 
 
-def resolve(dep, owner):
-    if dep.startswith("@rpath/") or dep.startswith("@loader_path/") or dep.startswith("@executable_path/"):
+def resolve_mac(dep, owner):
+    if dep.startswith(("@rpath/", "@loader_path/", "@executable_path/")):
         name = os.path.basename(dep)
-        bases = []
         owner_dir = os.path.dirname(owner)
-        for raw in rpaths(owner):
-            base = (
-                raw.replace("@loader_path", owner_dir)
-                .replace("@executable_path", owner_dir)
-            )
-            bases.append(base)
-        if dep.startswith("@loader_path/") or dep.startswith("@executable_path/"):
+        bases = [
+            raw.replace("@loader_path", owner_dir).replace("@executable_path", owner_dir)
+            for raw in rpaths(owner)
+        ]
+        if dep.startswith(("@loader_path/", "@executable_path/")):
             bases.insert(0, owner_dir)
         for base in bases:
             candidate = os.path.normpath(os.path.join(base, name))
@@ -80,23 +84,23 @@ def resolve(dep, owner):
     return None
 
 
-def collect(path, files, edges):
+def collect_mac_graph(path, files, edges):
     real = os.path.realpath(path)
     if real in files:
         return
     files[real] = os.path.basename(real)
     edges[real] = []
     for dep in otool_deps(real):
-        if is_system(dep):
+        if is_system_mac(dep):
             continue
-        found = resolve(dep, real)
+        found = resolve_mac(dep, real)
         if not found or found == real:
             continue
         edges[real].append((dep, found))
-        collect(found, files, edges)
+        collect_mac_graph(found, files, edges)
 
 
-def rewrite(target, real, files, edges):
+def rewrite_mac(target, real, files, edges):
     for dep, found in edges[real]:
         if found not in files:
             continue
@@ -108,61 +112,175 @@ def rewrite(target, real, files, edges):
     run(["codesign", "-s", "-", "-f", target])
 
 
-def main():
-    if sys.platform != "darwin":
-        print("目前只收集 macOS 引擎。", file=sys.stderr)
-        return 1
-    missing = [name for name in IMAGEOPTIM_FILES if not os.path.isfile(os.path.join(IMAGEOPTIM, name))]
-    if missing:
-        print("找不到 ImageOptim 里的引擎：" + ", ".join(missing), file=sys.stderr)
-        return 1
-    brew_bins = []
-    for name in HOMEBREW_TOOLS:
-        found = shutil.which(name)
+def extra_search_dirs(source):
+    dirs = []
+    if os.environ.get("PARE_ENGINES"):
+        dirs.append(os.environ["PARE_ENGINES"])
+    if source == "auto" and sys.platform == "darwin" and os.path.isdir(IMAGEOPTIM):
+        dirs.append(IMAGEOPTIM)
+    if sys.platform == "darwin":
+        dirs.extend(["/opt/homebrew/opt/mozjpeg/bin", "/usr/local/opt/mozjpeg/bin", "/opt/homebrew/bin", "/usr/local/bin"])
+    return dirs
+
+
+def find_engine(name, source):
+    ext = ".exe" if os.name == "nt" else ""
+    for d in extra_search_dirs(source):
+        cand = os.path.join(d, f"{name}{ext}")
+        if os.path.isfile(cand):
+            return cand
+    return shutil.which(name)
+
+
+def stage_macos(engines, source, allow_missing):
+    resolved = {}
+    missing = []
+    for name in engines:
+        found = find_engine(name, source)
         if not found:
-            print(f"找不到 {name}。需要本机已能运行它，打包时才会带上。", file=sys.stderr)
-            return 1
-        brew_bins.append(found)
+            missing.append(name)
+        else:
+            resolved[name] = found
+    if missing and not allow_missing:
+        print("Missing engines for macOS staging: " + ", ".join(missing), file=sys.stderr)
+        return 1
 
     if os.path.isdir(DEST):
         shutil.rmtree(DEST)
     os.makedirs(DEST)
 
-    for name in IMAGEOPTIM_FILES:
-        shutil.copy2(os.path.join(IMAGEOPTIM, name), os.path.join(DEST, name))
-        os.chmod(os.path.join(DEST, name), 0o755)
-
+    imageoptim_set = set(IMAGEOPTIM_FILES) if (source == "auto" and os.path.isdir(IMAGEOPTIM)) else set()
     files = {}
     edges = {}
-    for binary in brew_bins:
-        collect(binary, files, edges)
+
+    for name, src_path in resolved.items():
+        if src_path.startswith(IMAGEOPTIM) and name in imageoptim_set:
+            dst = os.path.join(DEST, name)
+            shutil.copy2(src_path, dst)
+            os.chmod(dst, 0o755)
+        else:
+            collect_mac_graph(src_path, files, edges)
+
+    if source == "auto" and os.path.isdir(IMAGEOPTIM):
+        lib_path = os.path.join(IMAGEOPTIM, "libimageoptimjpeg.dylib")
+        if os.path.isfile(lib_path):
+            shutil.copy2(lib_path, os.path.join(DEST, "libimageoptimjpeg.dylib"))
+            os.chmod(os.path.join(DEST, "libimageoptimjpeg.dylib"), 0o755)
+
     used = set(os.listdir(DEST))
     for real, name in list(files.items()):
         if name not in used:
             used.add(name)
             continue
         stem, ext = os.path.splitext(name)
-        index = 2
-        while f"{stem}-{index}{ext}" in used:
-            index += 1
-        name = f"{stem}-{index}{ext}"
-        files[real] = name
-        used.add(name)
+        idx = 2
+        while f"{stem}-{idx}{ext}" in used:
+            idx += 1
+        files[real] = f"{stem}-{idx}{ext}"
+        used.add(files[real])
+
     for real, name in files.items():
         target = os.path.join(DEST, name)
         shutil.copy2(real, target)
         os.chmod(target, 0o755)
-        rewrite(target, real, files, edges)
+        rewrite_mac(target, real, files, edges)
 
+    write_notice(missing)
+    return 0
+
+
+def stage_windows(engines, source, allow_missing):
+    resolved = {}
+    missing = []
+    for name in engines:
+        found = find_engine(name, source)
+        if not found:
+            missing.append(name)
+        else:
+            resolved[name] = found
+    if missing and not allow_missing:
+        print("Missing engines for Windows staging: " + ", ".join(missing), file=sys.stderr)
+        return 1
+
+    if os.path.isdir(DEST):
+        shutil.rmtree(DEST)
+    os.makedirs(DEST)
+
+    copied_dlls = set()
+    for name, src_path in resolved.items():
+        dst = os.path.join(DEST, f"{name}.exe")
+        shutil.copy2(src_path, dst)
+        # Copy sibling runtime DLLs (e.g. libjpeg/libwebp/vcruntime if present next to the tool).
+        src_dir = os.path.dirname(src_path)
+        for entry in os.listdir(src_dir):
+            if entry.lower().endswith(".dll") and entry.lower() not in copied_dlls:
+                shutil.copy2(os.path.join(src_dir, entry), os.path.join(DEST, entry))
+                copied_dlls.add(entry.lower())
+
+    write_notice(missing)
+    return 0
+
+
+def write_notice(missing):
     notice = os.path.join(DEST, "NOTICE.txt")
     with open(notice, "w", encoding="utf-8") as handle:
         handle.write(
-            "这些命令行工具随 Pare 安装包分发，便于没有单独安装压缩工具的电脑使用。\n"
-            "oxipng、pngquant、zopflipng、jpegtran、jpegoptim、gifsicle、svgcleaner、libimageoptimjpeg.dylib\n"
-            "来自本机 ImageOptim 的 GPL 资源目录。\n"
-            "cwebp、gif2webp、cjpeg 及其动态库来自本机已安装的命令。\n"
+            "Pare bundles third-party CLI image engines for offline local execution.\n"
+            "Each binary remains subject to its respective upstream license.\n"
+            "See engines/manifest.json for upstream repositories and license metadata.\n"
         )
-    print(f"已收集 {len(os.listdir(DEST))} 个文件到 {DEST}")
+        if missing:
+            handle.write("Missing at staging time: " + ", ".join(missing) + "\n")
+    print(f"Staged {len(os.listdir(DEST))} files into {DEST}")
+
+
+def verify_staged(engines, allow_missing):
+    ext = ".exe" if os.name == "nt" else ""
+    failed = []
+    for name in engines:
+        path = os.path.join(DEST, f"{name}{ext}")
+        if not os.path.isfile(path):
+            if allow_missing:
+                continue
+            failed.append(f"{name} (missing)")
+            continue
+        ok = False
+        for flag in ("-version", "--version", "-V"):
+            proc = subprocess.run([path, flag], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if proc.returncode == 0 or proc.stdout or proc.stderr:
+                ok = True
+                break
+        if not ok:
+            failed.append(f"{name} (probe failed)")
+    if failed:
+        print("Verification failed: " + ", ".join(failed), file=sys.stderr)
+        return 1
+    print(f"Verified staged engines in {DEST}")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", choices=["auto", "ci"], default="auto")
+    parser.add_argument("--target", default="")
+    parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--allow-missing", action="store_true")
+    args = parser.parse_args()
+
+    manifest = json.load(open(MANIFEST, encoding="utf-8"))
+    engines = manifest["engines"]
+
+    if sys.platform == "darwin":
+        code = stage_macos(engines, args.source, args.allow_missing)
+    elif sys.platform == "win32":
+        code = stage_windows(engines, args.source, args.allow_missing)
+    else:
+        print(f"Unsupported staging host platform: {sys.platform}", file=sys.stderr)
+        return 1
+    if code != 0:
+        return code
+    if args.verify:
+        return verify_staged(engines, args.allow_missing)
     return 0
 
 

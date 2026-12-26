@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract-and-frontend:
+    name: Contracts, i18n & Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.5.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Verify IPC contract & i18n key parity
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re, sys
+
+          root = pathlib.Path(".")
+          app_toml = (root / "apps/desktop/src-tauri/permissions/app.toml").read_text(encoding="utf-8")
+          toml_cmds = set(re.findall(r'"([a-z_]+)"', app_toml.split("commands.allow", 1)[1]))
+
+          contracts = (root / "packages/contracts/src/index.ts").read_text(encoding="utf-8")
+          block = contracts.split("export const COMMANDS = [", 1)[1].split("] as const;", 1)[0]
+          ts_cmds = set(re.findall(r'"([a-z_]+)"', block))
+
+          lib_rs = (root / "apps/desktop/src-tauri/src/lib.rs").read_text(encoding="utf-8")
+          handler_block = lib_rs.split("generate_handler![", 1)[1].split("]", 1)[0]
+          rs_cmds = set(re.findall(r"::([a-z_]+)\s*,", handler_block))
+
+          assert toml_cmds == ts_cmds == rs_cmds, (sorted(toml_cmds), sorted(ts_cmds), sorted(rs_cmds))
+
+          def flatten(obj, prefix=""):
+              keys = set()
+              for k, v in obj.items():
+                  full = f"{prefix}.{k}" if prefix else k
+                  keys |= flatten(v, full) if isinstance(v, dict) else {full}
+              return keys
+
+          zh = flatten(json.loads((root / "apps/desktop/src/i18n/messages/zh-CN.json").read_text(encoding="utf-8")))
+          en = flatten(json.loads((root / "apps/desktop/src/i18n/messages/en.json").read_text(encoding="utf-8")))
+          assert zh == en, (sorted(zh - en), sorted(en - zh))
+          print(f"Contract & i18n OK: {len(ts_cmds)} commands, {len(zh)} keys.")
+          PY
+
+      - name: Typecheck contracts
+        run: pnpm --filter @pare/contracts typecheck
+
+      - name: Lint frontend
+        run: pnpm --filter @pare/desktop lint
+
+      - name: Run frontend unit tests
+        run: pnpm --filter @pare/desktop test
+
+      - name: Build frontend
+        run: pnpm --filter @pare/desktop build
+
+  rust-check:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use default crates.io registry on CI runners
+        shell: bash
+        run: rm -f .cargo/config.toml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Ensure engine resource directory exists
+        shell: bash
+        run: mkdir -p apps/desktop/src-tauri/resources/engines
+
+      - name: Install macOS smoke engines via Homebrew
+        if: runner.os == 'macOS'
+        run: brew install webp mozjpeg oxipng jpegoptim gifsicle pngquant zopfli
+
+      - name: Run cargo clippy
+        run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run cargo test
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -1,20 +1,96 @@
 {
+  "schemaVersion": 2,
   "engines": [
     "oxipng",
     "pngquant",
     "zopflipng",
     "jpegtran",
     "jpegoptim",
-    "gifsicle",
-    "svgcleaner",
+    "cjpeg",
     "cwebp",
     "gif2webp",
-    "cjpeg"
+    "gifsicle",
+    "svgcleaner"
   ],
-  "resolve": [
+  "localSearchOrder": [
     "PARE_ENGINES",
-    "resources/engines",
+    "exe_dir/engines",
+    "macos_resources/engines",
+    "imageoptim_macos",
     "PATH",
-    "/Applications/ImageOptim.app/Contents/Frameworks/ImageOptimGPL.framework/Versions/A/Resources"
-  ]
+    "homebrew_bins"
+  ],
+  "targets": {
+    "aarch64-apple-darwin": {
+      "ext": "",
+      "bundleLibs": true,
+      "ciStrategy": "homebrew-and-imageoptim-fallback"
+    },
+    "x86_64-apple-darwin": {
+      "ext": "",
+      "bundleLibs": true,
+      "ciStrategy": "homebrew-and-source"
+    },
+    "x86_64-pc-windows-msvc": {
+      "ext": ".exe",
+      "bundleLibs": true,
+      "ciStrategy": "pinned-and-source"
+    }
+  },
+  "sources": {
+    "oxipng": {
+      "repo": "https://github.com/oxipng/oxipng",
+      "brewFormula": "oxipng",
+      "cargoCrate": "oxipng",
+      "license": "MIT"
+    },
+    "pngquant": {
+      "repo": "https://github.com/kornelski/pngquant",
+      "brewFormula": "pngquant",
+      "cargoCrate": "pngquant",
+      "license": "GPL-3.0+"
+    },
+    "zopflipng": {
+      "repo": "https://github.com/google/zopfli",
+      "brewFormula": "zopfli",
+      "cmakeBuild": true,
+      "license": "Apache-2.0"
+    },
+    "jpegtran": {
+      "repo": "https://github.com/mozilla/mozjpeg",
+      "brewFormula": "mozjpeg",
+      "license": "BSD-3-Clause / IJG"
+    },
+    "cjpeg": {
+      "repo": "https://github.com/mozilla/mozjpeg",
+      "brewFormula": "mozjpeg",
+      "license": "BSD-3-Clause / IJG"
+    },
+    "jpegoptim": {
+      "repo": "https://github.com/tjko/jpegoptim",
+      "brewFormula": "jpegoptim",
+      "license": "GPL-3.0+"
+    },
+    "cwebp": {
+      "repo": "https://chromium.googlesource.com/webm/libwebp",
+      "brewFormula": "webp",
+      "license": "BSD-3-Clause"
+    },
+    "gif2webp": {
+      "repo": "https://chromium.googlesource.com/webm/libwebp",
+      "brewFormula": "webp",
+      "license": "BSD-3-Clause"
+    },
+    "gifsicle": {
+      "repo": "https://github.com/kohler/gifsicle",
+      "brewFormula": "gifsicle",
+      "license": "GPL-2.0"
+    },
+    "svgcleaner": {
+      "repo": "https://github.com/RazrFalcon/svgcleaner",
+      "cargoCrate": "svgcleaner",
+      "status": "archived-upstream",
+      "license": "GPL-2.0"
+    }
+  }
 }

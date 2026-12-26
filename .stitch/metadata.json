@@ -1,0 +1,73 @@
+{
+  "projectId": "16851520190268387529",
+  "title": "Pare v2 Desktop",
+  "url": "https://stitch.google.com/projects/16851520190268387529",
+  "designSystemNodeId": "node_11715706378191513037",
+  "designSystemPath": "DESIGN.md",
+  "createdAt": "2026-12-26",
+  "screens": [
+    {
+      "id": "W1",
+      "nodeId": "node_5940371904678876117",
+      "title": "W1 · 主工作台（空态 · 深色）",
+      "sourceUri": "screens/w1-empty-dark/W1-主工作台-空态-深色.html",
+      "localSnapshot": ".stitch/screens/w1-empty-dark.html",
+      "size": "1080x720",
+      "theme": "dark"
+    },
+    {
+      "id": "W2",
+      "nodeId": "node_16284133751895098143",
+      "title": "W2 · 主工作台（处理中 · 深色）",
+      "sourceUri": "screens/w2-processing-dark/W2-主工作台-处理中-深色.html",
+      "localSnapshot": ".stitch/screens/w2-processing-dark.html",
+      "size": "1080x720",
+      "theme": "dark"
+    },
+    {
+      "id": "W3",
+      "nodeId": "node_7075778829851511211",
+      "title": "W3 · 主工作台（完成态 · 浅色）",
+      "sourceUri": "screens/w3-completed-light/W3-主工作台-完成态-浅色.html",
+      "localSnapshot": ".stitch/screens/w3-completed-light.html",
+      "size": "1080x720",
+      "theme": "light"
+    },
+    {
+      "id": "W4",
+      "nodeId": "node_2107537629782836126",
+      "title": "W4 · 原图与结果分屏对比预览",
+      "sourceUri": "screens/w4-compare-preview/W4-分屏对比预览-深色.html",
+      "localSnapshot": ".stitch/screens/w4-compare-preview.html",
+      "size": "1080x720",
+      "theme": "dark"
+    },
+    {
+      "id": "W5",
+      "nodeId": "node_16549775018569771774",
+      "title": "W5 · 设置与关于弹窗",
+      "sourceUri": "screens/w5-settings-about/W5-设置与关于弹窗-深色.html",
+      "localSnapshot": ".stitch/screens/w5-settings-about.html",
+      "size": "1080x720",
+      "theme": "dark"
+    },
+    {
+      "id": "B1",
+      "nodeId": "node_7252213683205199162",
+      "title": "B1 · Pare App Logo 探索",
+      "sourceUri": "screens/b1-logo-exploration/B1-Pare-App-Logo-探索.html",
+      "localSnapshot": ".stitch/screens/b1-logo-exploration.html",
+      "size": "1080x720",
+      "theme": "dark"
+    },
+    {
+      "id": "LOGO-V1",
+      "nodeId": "node_14309211194878833563",
+      "title": "Pare App Logo · V1 定稿",
+      "sourceUri": "assets/pare-logo-v1.webp",
+      "localSnapshot": ".stitch/logos/v1.png",
+      "size": "512x512",
+      "theme": "dark"
+    }
+  ]
+}

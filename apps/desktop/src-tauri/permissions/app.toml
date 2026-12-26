@@ -1,0 +1,23 @@
+[[permission]]
+identifier = "allow-pare-commands"
+description = "Pare v2 desktop window commands"
+commands.allow = [
+  "default_output",
+  "inspect",
+  "validate_output",
+  "load_settings",
+  "save_settings",
+  "engine_status",
+  "start_batch",
+  "enqueue_jobs",
+  "retry_jobs",
+  "cancel_batch",
+  "remove_waiting",
+  "open_output",
+  "reveal_path",
+  "save_copy",
+  "export_zip",
+  "read_preview",
+  "read_thumbnail",
+  "cleanup_zip_sessions",
+]

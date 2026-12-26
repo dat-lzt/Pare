@@ -1,7 +1,8 @@
 node_modules
 dist
+apps/desktop/dist
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen
+apps/desktop/src-tauri/resources/engines/
 .DS_Store
-src-tauri/target
-src-tauri/gen
-src-tauri/resources/engines/
 *.log
