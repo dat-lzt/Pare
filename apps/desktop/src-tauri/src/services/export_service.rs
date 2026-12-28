@@ -131,6 +131,7 @@ mod tests {
         fs::write(&outside_file, b"orig").unwrap();
 
         let mut called = Vec::new();
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut inputs = vec![
             inside_file.to_string_lossy().to_string(),
             outside_file.to_string_lossy().to_string(),

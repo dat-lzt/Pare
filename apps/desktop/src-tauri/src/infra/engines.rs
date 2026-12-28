@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 use crate::domain::error::{ErrorCode, PareError};
 use crate::domain::types::{EngineInfo, OutputFormat};
 
+#[cfg(target_os = "macos")]
 const IMAGEOPTIM_ENGINES: &str =
     "/Applications/ImageOptim.app/Contents/Frameworks/ImageOptimGPL.framework/Versions/A/Resources";
 

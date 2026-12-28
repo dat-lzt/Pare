@@ -213,7 +213,6 @@ unsafe extern "C" {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
 
     #[test]
     fn truncates_on_utf8_boundary() {
@@ -224,6 +223,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn cancels_long_running_stdout_command() {
+        use std::sync::Arc;
         let cancel = Arc::new(AtomicBool::new(false));
         let trigger = cancel.clone();
         thread::spawn(move || {
