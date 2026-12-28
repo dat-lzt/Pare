@@ -13,6 +13,7 @@ import {
   type JobRequest,
   type PreviewImage,
   type SettingsV2,
+  type TrashResult,
   type ZipEntry,
 } from "@pare/contracts";
 import { t } from "../i18n";
@@ -101,6 +102,10 @@ export async function readThumbnail(path: string): Promise<PreviewImage> {
 export async function cleanupZipSessions(sessionIds: string[]): Promise<void> {
   if (!sessionIds.length) return;
   await invoke("cleanup_zip_sessions", { sessionIds: plain(sessionIds) });
+}
+
+export async function trashOutputs(outputDir: string, paths: string[]): Promise<TrashResult> {
+  return invoke<TrashResult>("trash_outputs", { outputDir, paths: plain(paths) });
 }
 
 export async function pickFiles(): Promise<string[]> {

@@ -29,6 +29,7 @@ pub enum ErrorCode {
     PreviewUnsupported,
     PreviewTooLarge,
     OpenPathFailed,
+    TrashFailed,
     InvalidPath,
     IoError,
 }
@@ -74,6 +75,7 @@ fn default_retryable(code: ErrorCode) -> bool {
             | ErrorCode::PermissionDenied
             | ErrorCode::DiskFull
             | ErrorCode::TempDirFailed
+            | ErrorCode::TrashFailed
             | ErrorCode::IoError
     )
 }

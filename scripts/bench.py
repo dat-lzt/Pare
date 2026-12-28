@@ -152,7 +152,7 @@ def main():
             out_alpha = os.path.join(tmp, "alpha.webp")
             results.append(check_step("cwebp (alpha->webp)", [cwebp, "-q", "85", "-alpha_q", "100", alpha_png, "-o", out_alpha], out_alpha, b"RIFF", os.path.getsize(alpha_png)))
             out_rt = os.path.join(tmp, "webp_roundtrip.webp")
-            results.append(check_step("cwebp (webp->webp)", [cwebp, "-lossless", "-z", "9", out, "-o", out_rt], out_rt, b"RIFF", os.path.getsize(out)))
+            results.append(check_step("cwebp (webp->webp)", [cwebp, "-lossless", "-z", "6", out, "-o", out_rt], out_rt, b"RIFF", os.path.getsize(out)))
         else:
             results.append(("cwebp", False, "missing", 0, 0, 0))
 

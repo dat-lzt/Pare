@@ -68,6 +68,7 @@ pub fn run() {
             commands::media::read_preview,
             commands::media::read_thumbnail,
             commands::files::cleanup_zip_sessions,
+            commands::files::trash_outputs,
         ])
         .build(tauri::generate_context!())
         .expect("Failed to build Pare application");

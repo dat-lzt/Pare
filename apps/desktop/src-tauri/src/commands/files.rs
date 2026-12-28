@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use crate::domain::error::{ErrorCode, PareError};
 use crate::domain::path_rules::output_nested_in_input;
-use crate::domain::types::{InspectResult, ZipEntry};
+use crate::domain::types::{InspectResult, TrashResult, ZipEntry};
 use crate::infra::fs_safe::ensure_within_output_root;
 use crate::services::export_service;
 use crate::services::inspect_service::{default_output_dir, InspectService};
@@ -82,4 +82,13 @@ pub fn cleanup_zip_sessions(
     session_ids: Vec<String>,
 ) {
     state.cleanup_sessions(&session_ids);
+}
+
+#[tauri::command]
+pub fn trash_outputs(output_dir: String, paths: Vec<String>) -> Result<TrashResult, PareError> {
+    let trimmed = output_dir.trim();
+    if trimmed.is_empty() {
+        return Err(PareError::new(ErrorCode::OutputDirEmpty));
+    }
+    export_service::trash_outputs(&PathBuf::from(trimmed), &paths)
 }

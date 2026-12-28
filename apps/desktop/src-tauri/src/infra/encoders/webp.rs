@@ -21,7 +21,7 @@ pub fn encode_static_webp(
         Err(err) => return ToolRun::Failed(err),
     };
     let mut args = if preset == Preset::Lossless {
-        vec!["-lossless".into(), "-z".into(), "9".into()]
+        vec!["-lossless".into(), "-z".into(), "6".into()]
     } else if let Some(q) = quality_override {
         vec![
             "-q".into(),
@@ -40,7 +40,7 @@ pub fn encode_static_webp(
                 "-sharp_yuv".into(),
             ],
             Preset::Ui => vec!["-near_lossless".into(), "60".into(), "-m".into(), "6".into()],
-            Preset::Lossless => vec!["-lossless".into(), "-z".into(), "9".into()],
+            Preset::Lossless => vec!["-lossless".into(), "-z".into(), "6".into()],
         }
     };
     args.extend([

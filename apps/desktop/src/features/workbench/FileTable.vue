@@ -93,7 +93,25 @@ function subtitle(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
           {{ t("summarySaved", { size: formatBytes(store.summary.saved) }) }}
         </span>
         <button
-          v-if="!store.running && store.retryableJobs.length > 0"
+          v-if="!store.running && store.undoableJobs.length > 0"
+          type="button"
+          class="btn btn-sm"
+          @click="store.undoOutputs()"
+        >
+          <AppIcon name="undo" :size="12" />
+          {{ t("undoAll", { count: store.undoableJobs.length }) }}
+        </button>
+        <button
+          v-if="!store.running && store.hasCompletedRerunnable"
+          type="button"
+          class="btn btn-sm"
+          @click="store.rerun()"
+        >
+          <AppIcon name="retry" :size="12" />
+          {{ t("rerunAll", { count: store.rerunnableJobs.length }) }}
+        </button>
+        <button
+          v-else-if="!store.running && store.retryableJobs.length > 0"
           type="button"
           class="btn btn-sm"
           @click="store.retry()"
@@ -148,6 +166,7 @@ function subtitle(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
                   type="button"
                   class="thumb-btn"
                   :disabled="file.kind === 'other'"
+                  :title="file.kind !== 'other' ? t('previewOpenHint') : undefined"
                   @click="emit('preview', file.id)"
                 >
                   <img v-if="thumbs.get(file.inputPath)" :src="thumbs.get(file.inputPath)" alt="" />
@@ -202,28 +221,61 @@ function subtitle(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
                   {{ t("rowRetry") }}
                 </button>
                 <button
-                  v-if="file.outputPath"
+                  v-if="file.outputPath && !store.running"
                   type="button"
                   class="row-btn"
+                  :title="t('rowCompare')"
+                  @click="emit('preview', file.id)"
+                >
+                  {{ t("rowCompare") }}
+                </button>
+                <button
+                  v-if="file.outputPath && !store.running"
+                  type="button"
+                  class="row-btn"
+                  :title="t('rowRerun')"
+                  @click="store.rerunOne(file.id)"
+                >
+                  {{ t("rowRerun") }}
+                </button>
+                <button
+                  v-if="file.outputPath && !store.running"
+                  type="button"
+                  class="row-btn"
+                  :title="t('rowUndo')"
+                  @click="store.undoOne(file.id)"
+                >
+                  {{ t("rowUndo") }}
+                </button>
+                <button
+                  v-if="file.outputPath"
+                  type="button"
+                  class="row-btn icon-only"
+                  :title="t('rowReveal')"
+                  :aria-label="t('rowReveal')"
                   @click="store.revealOutputFile(file.id)"
                 >
-                  {{ t("rowReveal") }}
+                  <AppIcon name="folder" :size="12" />
                 </button>
                 <button
                   v-if="file.outputPath"
                   type="button"
-                  class="row-btn"
+                  class="row-btn icon-only"
+                  :title="t('rowSave')"
+                  :aria-label="t('rowSave')"
                   @click="store.downloadOne(file.id)"
                 >
-                  {{ t("rowSave") }}
+                  <AppIcon name="download" :size="12" />
                 </button>
                 <button
                   type="button"
-                  class="row-btn danger"
+                  class="row-btn icon-only danger"
                   :disabled="file.status === 'running'"
+                  :title="t('rowRemove')"
+                  :aria-label="t('rowRemove')"
                   @click="store.remove(file.id)"
                 >
-                  {{ t("rowRemove") }}
+                  <AppIcon name="x" :size="12" />
                 </button>
               </div>
             </td>

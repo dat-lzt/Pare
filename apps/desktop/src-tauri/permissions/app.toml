@@ -20,4 +20,5 @@ commands.allow = [
   "read_preview",
   "read_thumbnail",
   "cleanup_zip_sessions",
+  "trash_outputs",
 ]

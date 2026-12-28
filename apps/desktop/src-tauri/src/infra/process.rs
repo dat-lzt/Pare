@@ -11,6 +11,19 @@ const MAX_STDERR_BYTES: usize = 2048;
 
 pub enum ToolRun {
     Ok { stdout: Vec<u8> },
+    Skipped,
+    Failed(PareError),
+    TimedOut(PareError),
+    Cancelled,
+}
+
+pub enum ToolOutcome {
+    Exited {
+        code: Option<i32>,
+        success: bool,
+        stdout: Vec<u8>,
+        stderr: String,
+    },
     Failed(PareError),
     TimedOut(PareError),
     Cancelled,
@@ -24,8 +37,44 @@ pub fn run_tool(
     timeout: Duration,
     capture_stdout: bool,
 ) -> ToolRun {
+    match run_tool_outcome(engine, bin, args, cancel, timeout, capture_stdout) {
+        ToolOutcome::Exited {
+            code,
+            success,
+            stdout,
+            stderr,
+        } => {
+            if success {
+                ToolRun::Ok { stdout }
+            } else {
+                let detail = if stderr.is_empty() {
+                    format!("exit code {}", code.unwrap_or(-1))
+                } else {
+                    stderr
+                };
+                ToolRun::Failed(
+                    PareError::new(ErrorCode::EngineFailed)
+                        .with_engine(engine)
+                        .with_detail(detail),
+                )
+            }
+        }
+        ToolOutcome::Failed(err) => ToolRun::Failed(err),
+        ToolOutcome::TimedOut(err) => ToolRun::TimedOut(err),
+        ToolOutcome::Cancelled => ToolRun::Cancelled,
+    }
+}
+
+pub fn run_tool_outcome(
+    engine: &str,
+    bin: &Path,
+    args: &[String],
+    cancel: &AtomicBool,
+    timeout: Duration,
+    capture_stdout: bool,
+) -> ToolOutcome {
     if cancel.load(Ordering::Relaxed) {
-        return ToolRun::Cancelled;
+        return ToolOutcome::Cancelled;
     }
 
     let mut command = Command::new(bin);
@@ -39,7 +88,7 @@ pub fn run_tool(
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(err) => {
-            return ToolRun::Failed(
+            return ToolOutcome::Failed(
                 PareError::new(ErrorCode::EngineFailed)
                     .with_engine(engine)
                     .with_detail(truncate_utf8(&err.to_string(), MAX_STDERR_BYTES)),
@@ -86,14 +135,14 @@ pub fn run_tool(
             let _ = child.wait();
             let _ = stdout_handle.join();
             let _ = stderr_handle.join();
-            return ToolRun::Cancelled;
+            return ToolOutcome::Cancelled;
         }
         if started.elapsed() > timeout {
             let _ = child.kill();
             let _ = child.wait();
             let _ = stdout_handle.join();
             let _ = stderr_handle.join();
-            return ToolRun::TimedOut(
+            return ToolOutcome::TimedOut(
                 PareError::new(ErrorCode::EngineTimeout).with_engine(engine),
             );
         }
@@ -101,20 +150,14 @@ pub fn run_tool(
             Ok(Some(status)) => {
                 let stdout = stdout_handle.join().unwrap_or_default();
                 let stderr = stderr_handle.join().unwrap_or_default();
-                if status.success() {
-                    return ToolRun::Ok { stdout };
-                }
                 let detail = String::from_utf8_lossy(&stderr).trim().to_string();
-                let detail = if detail.is_empty() {
-                    format!("exit code {}", status.code().unwrap_or(-1))
-                } else {
-                    truncate_utf8(&detail.replace('\n', " "), MAX_STDERR_BYTES)
+                let detail = truncate_utf8(&detail.replace('\n', " "), MAX_STDERR_BYTES);
+                return ToolOutcome::Exited {
+                    code: status.code(),
+                    success: status.success(),
+                    stdout,
+                    stderr: detail,
                 };
-                return ToolRun::Failed(
-                    PareError::new(ErrorCode::EngineFailed)
-                        .with_engine(engine)
-                        .with_detail(detail),
-                );
             }
             Ok(None) => thread::sleep(Duration::from_millis(30)),
             Err(err) => {
@@ -122,7 +165,7 @@ pub fn run_tool(
                 let _ = child.wait();
                 let _ = stdout_handle.join();
                 let _ = stderr_handle.join();
-                return ToolRun::Failed(
+                return ToolOutcome::Failed(
                     PareError::new(ErrorCode::EngineFailed)
                         .with_engine(engine)
                         .with_detail(truncate_utf8(&err.to_string(), MAX_STDERR_BYTES)),

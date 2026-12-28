@@ -118,7 +118,16 @@ fn find_svg_open_tag(text: &str) -> Option<usize> {
 }
 
 fn parse_svg_viewbox(open_tag: &str) -> Option<(f32, f32, f32, f32)> {
-    let vb_idx = open_tag.find("viewBox")?;
+    let mut search_from = 0usize;
+    let vb_idx = loop {
+        let rel = open_tag[search_from..].find("viewBox")?;
+        let idx = search_from + rel;
+        let prev = open_tag[..idx].chars().next_back();
+        if prev.is_some_and(char::is_whitespace) {
+            break idx;
+        }
+        search_from = idx + "viewBox".len();
+    };
     let after = open_tag[vb_idx + "viewBox".len()..].trim_start();
     let after = after.strip_prefix('=')?.trim_start();
     let quote = after.chars().next()?;
@@ -163,6 +172,31 @@ pub fn thumbnail_svg(input: &Path) -> Result<(Vec<u8>, u32, u32), PareError> {
         .encode_png()
         .map_err(|_| PareError::new(ErrorCode::PreviewUnsupported))?;
     Ok((png, width, height))
+}
+
+pub fn orientation_swaps_axes(orientation: image::metadata::Orientation) -> bool {
+    matches!(
+        orientation,
+        image::metadata::Orientation::Rotate90
+            | image::metadata::Orientation::Rotate270
+            | image::metadata::Orientation::Rotate90FlipH
+            | image::metadata::Orientation::Rotate270FlipH
+    )
+}
+
+pub fn orientation_to_jpegtran_args(
+    orientation: image::metadata::Orientation,
+) -> &'static [&'static str] {
+    match orientation {
+        image::metadata::Orientation::NoTransforms => &[],
+        image::metadata::Orientation::FlipHorizontal => &["-flip", "horizontal"],
+        image::metadata::Orientation::Rotate180 => &["-rotate", "180"],
+        image::metadata::Orientation::FlipVertical => &["-flip", "vertical"],
+        image::metadata::Orientation::Rotate90FlipH => &["-transpose"],
+        image::metadata::Orientation::Rotate90 => &["-rotate", "90"],
+        image::metadata::Orientation::Rotate270FlipH => &["-transverse"],
+        image::metadata::Orientation::Rotate270 => &["-rotate", "270"],
+    }
 }
 
 pub fn read_orientation(path: &Path) -> image::metadata::Orientation {

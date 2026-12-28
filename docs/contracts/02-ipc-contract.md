@@ -36,6 +36,7 @@ export type ErrorCode =
   | "PREVIEW_UNSUPPORTED"
   | "PREVIEW_TOO_LARGE"
   | "OPEN_PATH_FAILED"
+  | "TRASH_FAILED"
   | "INVALID_PATH"
   | "IO_ERROR";
 
@@ -98,13 +99,13 @@ export interface SettingsV2 {
   schemaVersion: 2;
   controlMode: ControlMode;         // 默认 "smart"
   smart: SmartConfig;               // 智能模式目标与强度
-  outputFormat: OutputFormat;       // 默认 "webp"（专业模式使用）
-  preset: Preset;                   // 默认 "photo"（专业模式使用）
+  outputFormat: OutputFormat;       // 默认 "webp"（自定义模式使用）
+  preset: Preset;                   // 默认 "photo"（自定义模式使用）
   lossy: boolean;                   // 默认 false；仅 original 且非 lossless 时生效
   quality: QualityOverrides;        // 默认 { enabled: false, value: 85 }
   resize: ResizeConfig;             // 默认 { mode: "none", value: 1920 }
   flip: FlipConfig;                 // 默认 { horizontal: false, vertical: false }
-  engines: EngineToggles;           // 默认全 true
+  engines: EngineToggles;           // 除 zopflipng 默认 false 外其余全 true
   concurrency: number;              // 1–8，默认 4
   timeoutSecs: number;              // 单引擎超时秒数 10–300，默认 60（zopflipng 默认 60）
   gifFirstFrame: boolean;           // 默认 false
@@ -206,17 +207,28 @@ export interface PreviewImage {
   height: number | null;
   bytes: number;
 }
+
+export interface TrashFailure {
+  path: string;
+  error: PareError;
+}
+
+export interface TrashResult {
+  trashed: string[];
+  missing: string[];
+  failed: TrashFailure[];
+}
 ```
 
 ---
 
 ## 四、Tauri 命令清单（必须同步写入 `permissions/app.toml`）
 
-共 18 个命令（相对 v1 移除了 `engine_versions`，新增 `engine_status`、`retry_jobs`、`reveal_path`、`cleanup_zip_sessions`）：
+共 19 个命令（相对 v1 移除了 `engine_versions`，新增 `engine_status`、`retry_jobs`、`reveal_path`、`cleanup_zip_sessions`、`trash_outputs`）：
 
 | 命令名 | 参数 | 返回值 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `default_output` | 无 | `string` | 返回默认输出目录（`Documents/Pare Output`） |
+| `default_output` | 无 | `string` | 返回默认输出目录（`Documents/Pare`） |
 | `inspect` | `{ paths: string[] }` | `InspectResult` | 扫描文件/目录/ZIP，返回尺寸、透明、动画标记 |
 | `validate_output` | `{ output: string; roots: string[] }` | `void` / `PareError` | 校验非空、未嵌套在输入目录内、非符号链接逃逸 |
 | `load_settings` | 无 | `SettingsV2` | 读取并迁移本机设置 |
@@ -234,6 +246,7 @@ export interface PreviewImage {
 | `read_preview` | `{ path: string }` | `PreviewImage` / `PareError` | 读取预览图（≤ 25 MB，支持 jpg/png/gif/svg/webp） |
 | `read_thumbnail` | `{ path: string }` | `PreviewImage` / `PareError` | 生成 96px 缩略图 PNG（支持 jpg/png/gif/svg/webp） |
 | `cleanup_zip_sessions` | `{ sessionIds: string[] }` | `void` | 清理不再引用的 ZIP 解压临时目录 |
+| `trash_outputs` | `{ outputDir: string; paths: string[] }` | `TrashResult` / `PareError` | 校验路径严格位于输出根目录内（拦截符号链接与目录）后将本次输出移至系统废纸篓 / 回收站，绝不碰原图 |
 
 ---
 

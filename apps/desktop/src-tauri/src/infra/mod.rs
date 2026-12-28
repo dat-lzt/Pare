@@ -6,4 +6,5 @@ pub mod probe;
 pub mod process;
 pub mod raster;
 pub mod settings_store;
+pub mod trash;
 pub mod zip_io;

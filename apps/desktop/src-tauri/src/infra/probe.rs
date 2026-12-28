@@ -3,6 +3,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::domain::types::Kind;
+use crate::infra::raster::{orientation_swaps_axes, read_orientation};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ImageMeta {
@@ -23,11 +24,20 @@ pub fn probe_file(path: &Path, kind: Kind) -> ImageMeta {
     }
 }
 
+fn apply_orientation_dims(path: &Path, dims: (u32, u32)) -> (u32, u32) {
+    if orientation_swaps_axes(read_orientation(path)) {
+        (dims.1, dims.0)
+    } else {
+        dims
+    }
+}
+
 fn probe_jpeg(path: &Path) -> ImageMeta {
     let mut meta = ImageMeta::default();
     if let Ok((w, h)) = image::image_dimensions(path) {
-        meta.width = Some(w);
-        meta.height = Some(h);
+        let (dw, dh) = apply_orientation_dims(path, (w, h));
+        meta.width = Some(dw);
+        meta.height = Some(dh);
     }
     meta
 }
@@ -35,8 +45,9 @@ fn probe_jpeg(path: &Path) -> ImageMeta {
 fn probe_png(path: &Path) -> ImageMeta {
     let mut meta = ImageMeta::default();
     if let Ok((w, h)) = image::image_dimensions(path) {
-        meta.width = Some(w);
-        meta.height = Some(h);
+        let (dw, dh) = apply_orientation_dims(path, (w, h));
+        meta.width = Some(dw);
+        meta.height = Some(dh);
     }
     meta.has_alpha = png_has_alpha(path);
     meta
@@ -88,6 +99,11 @@ pub fn probe_webp(path: &Path) -> ImageMeta {
             meta.width = Some(w);
             meta.height = Some(h);
         }
+    }
+    if let (Some(w), Some(h)) = (meta.width, meta.height) {
+        let (dw, dh) = apply_orientation_dims(path, (w, h));
+        meta.width = Some(dw);
+        meta.height = Some(dh);
     }
     meta
 }

@@ -17,6 +17,7 @@ export const COMMANDS = [
   "read_preview",
   "read_thumbnail",
   "cleanup_zip_sessions",
+  "trash_outputs",
 ] as const;
 
 export type CommandName = (typeof COMMANDS)[number];
@@ -80,6 +81,7 @@ export type ErrorCode =
   | "PREVIEW_UNSUPPORTED"
   | "PREVIEW_TOO_LARGE"
   | "OPEN_PATH_FAILED"
+  | "TRASH_FAILED"
   | "INVALID_PATH"
   | "IO_ERROR";
 
@@ -222,6 +224,17 @@ export interface ZipEntry {
   name: string;
 }
 
+export interface TrashFailure {
+  path: string;
+  error: PareError;
+}
+
+export interface TrashResult {
+  trashed: string[];
+  missing: string[];
+  failed: TrashFailure[];
+}
+
 export type OutputMode = "default" | "autoSibling" | "manual";
 
 export function defaultSettings(): SettingsV2 {
@@ -238,7 +251,7 @@ export function defaultSettings(): SettingsV2 {
     engines: {
       oxipng: true,
       pngquant: true,
-      zopflipng: true,
+      zopflipng: false,
       jpegtran: true,
       jpegoptim: true,
       gifsicle: true,

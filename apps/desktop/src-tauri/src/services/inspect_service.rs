@@ -88,7 +88,7 @@ impl InspectService {
 
 pub fn default_output_dir() -> PathBuf {
     let docs = dirs_document().unwrap_or_else(|| PathBuf::from("."));
-    docs.join("Pare Output")
+    docs.join("Pare")
 }
 
 fn dirs_document() -> Option<PathBuf> {

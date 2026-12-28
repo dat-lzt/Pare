@@ -46,7 +46,7 @@
 | `warnResizeOriginal` | 启用缩放后，原格式也会从原图重新编码一次 | Resizing re-encodes once from the original file even in Original format |
 | `warnAnimatedWebpFlip` | 动画 WebP 暂不支持镜像翻转 | Animated WebP does not support mirror flip yet |
 | `modeSmart` | 智能 | Smart |
-| `modePro` | 专业 | Pro |
+| `modePro` | 自定义 | Custom |
 | `smartGoal` | 目标偏好 | Goal |
 | `smartStrength` | 压缩强度 | Strength |
 | `flip` | 镜像翻转 | Flip / Mirror |
@@ -85,6 +85,7 @@
 | `PREVIEW_UNSUPPORTED` | 暂不支持预览该格式 | Preview is not available for this format |
 | `PREVIEW_TOO_LARGE` | 图片过大（超过 25 MB），暂不支持预览 | Image exceeds 25 MB preview limit |
 | `OPEN_PATH_FAILED` | 无法打开目标位置 | Unable to open path |
+| `TRASH_FAILED` | 无法将输出文件移至废纸篓 | Unable to move output file to Trash |
 | `INVALID_PATH` | 路径无效 | Invalid path |
 | `IO_ERROR` | 文件读写失败 | File I/O error |
 

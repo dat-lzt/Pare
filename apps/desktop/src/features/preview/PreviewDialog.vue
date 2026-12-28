@@ -7,7 +7,7 @@ import { formatPareError } from "../../lib/errors";
 import { fileExtUpper, formatBytes, formatDelta, formatDimChange } from "../../lib/format";
 import type { FileRow } from "../../stores/batch";
 
-type ViewMode = "single" | "toggle" | "split";
+type ViewMode = "single" | "toggle" | "split" | "side";
 type Backdrop = "checker" | "dark" | "light";
 
 const props = defineProps<{ files: FileRow[]; currentId: string }>();
@@ -98,7 +98,9 @@ function fitScale() {
   if (!naturalW.value || !naturalH.value) return 1;
   const { w, h } = stageSize();
   if (w < 4 || h < 4) return 1;
-  return Math.min(1, (w - 32) / naturalW.value, (h - 32) / naturalH.value);
+  const paneW = effectiveMode.value === "side" ? Math.max(4, (w - 1) / 2) : w;
+  const pad = effectiveMode.value === "side" ? 24 : 32;
+  return Math.min(1, (paneW - pad) / naturalW.value, (h - pad) / naturalH.value);
 }
 
 function displayScale() {
@@ -111,15 +113,28 @@ const imgBaseStyle = computed(() => ({
   transform: `translate(calc(-50% + ${panX.value}px), calc(-50% + ${panY.value}px)) scale(${displayScale()})`,
 }));
 
+const splitBoxStyle = computed(() => {
+  const base = imgBaseStyle.value;
+  if (!naturalW.value || !naturalH.value) return base;
+  return {
+    ...base,
+    width: `${naturalW.value}px`,
+    height: `${naturalH.value}px`,
+    objectFit: "fill" as const,
+  };
+});
+
 const splitOutputStyle = computed(() => ({
-  ...imgBaseStyle.value,
+  ...splitBoxStyle.value,
   clipPath: `inset(0 0 0 ${splitPct.value}%)`,
 }));
 
 const splitOriginalStyle = computed(() => ({
-  ...imgBaseStyle.value,
+  ...splitBoxStyle.value,
   clipPath: `inset(0 ${100 - splitPct.value}% 0 0)`,
 }));
+
+const sideImgStyle = computed(() => splitBoxStyle.value);
 
 const backdropLabel = computed(() => {
   if (backdrop.value === "dark") return t("previewDark");
@@ -254,7 +269,7 @@ function cycleBackdrop() {
 
 function cycleViewMode() {
   if (!hasOutput.value) return;
-  const order: ViewMode[] = ["single", "toggle", "split"];
+  const order: ViewMode[] = ["single", "toggle", "split", "side"];
   viewMode.value = order[(order.indexOf(viewMode.value) + 1) % order.length];
 }
 
@@ -277,7 +292,7 @@ function onKey(event: KeyboardEvent) {
     go(1);
   } else if (event.key === " " && hasOutput.value) {
     event.preventDefault();
-    if (viewMode.value === "split") viewMode.value = "toggle";
+    if (viewMode.value === "split" || viewMode.value === "side") viewMode.value = "toggle";
     showingOriginal.value = !showingOriginal.value;
   } else if (event.key.toLowerCase() === "c") {
     event.preventDefault();
@@ -297,7 +312,7 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
-watch(() => props.currentId, () => void load(), { immediate: true });
+watch([() => props.currentId, () => file.value?.outputPath], () => void load(), { immediate: true });
 watch(file, (val) => {
   if (!val) emit("close");
 });
@@ -364,6 +379,32 @@ onUnmounted(() => {
       >
         <p v-if="error" class="callout callout-danger" style="position: relative; z-index: 4">{{ error }}</p>
         <p v-else-if="loading" class="preview-loading">{{ t("previewLoading") }}</p>
+
+        <template v-else-if="effectiveMode === 'side' && originalSrc && outputSrc">
+          <div class="side-grid">
+            <div class="side-pane">
+              <img
+                class="stage-img"
+                :src="originalSrc"
+                :style="sideImgStyle"
+                alt=""
+                draggable="false"
+                @load="onImgLoad"
+              />
+              <span class="stage-tag left">{{ t("previewOriginal") }}</span>
+            </div>
+            <div class="side-pane">
+              <img
+                class="stage-img"
+                :src="outputSrc"
+                :style="sideImgStyle"
+                alt=""
+                draggable="false"
+              />
+              <span class="stage-tag left">{{ t("previewOutput") }}</span>
+            </div>
+          </div>
+        </template>
 
         <template v-else-if="effectiveMode === 'split' && originalSrc && outputSrc">
           <img
@@ -441,9 +482,17 @@ onUnmounted(() => {
             >
               {{ t("previewModeSplit") }}
             </button>
+            <button
+              type="button"
+              class="seg-btn"
+              :class="{ active: effectiveMode === 'side' }"
+              @click="viewMode = 'side'"
+            >
+              {{ t("previewModeSide") }}
+            </button>
           </div>
           <button
-            v-if="hasOutput && effectiveMode !== 'split'"
+            v-if="hasOutput && (effectiveMode === 'single' || effectiveMode === 'toggle')"
             type="button"
             class="btn btn-sm"
             :title="t('previewHintSpace')"
@@ -532,6 +581,22 @@ onUnmounted(() => {
   max-height: none;
   transform-origin: center center;
   pointer-events: none;
+}
+
+.side-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+}
+
+.side-pane {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
 }
 
 .split-line {

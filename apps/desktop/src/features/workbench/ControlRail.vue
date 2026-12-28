@@ -136,6 +136,20 @@ function toggleFlip(axis: "horizontal" | "vertical") {
   void store.persist();
 }
 
+const activeFlipAxes = computed(() => {
+  const axes: string[] = [];
+  if (store.settings.flip.horizontal) axes.push(t("flipHorizontal"));
+  if (store.settings.flip.vertical) axes.push(t("flipVertical"));
+  return axes.join(" + ");
+});
+
+function clearFlip() {
+  if (store.running) return;
+  store.settings.flip.horizontal = false;
+  store.settings.flip.vertical = false;
+  void store.persist();
+}
+
 function selectResizeMode(next: ResizeMode) {
   store.settings.resize.mode = next;
   resizeMenuOpen.value = false;
@@ -175,6 +189,12 @@ onUnmounted(() => {
   <aside class="control-rail">
     <div v-if="store.running" class="rail-lock-note">
       {{ t("railLocked") }}
+    </div>
+    <div v-if="activeFlipAxes" class="rail-flip-note">
+      <span>{{ t("flipActiveHint", { axes: activeFlipAxes }) }}</span>
+      <button type="button" class="link-btn" :disabled="store.running" @click="clearFlip">
+        {{ t("flipTurnOff") }}
+      </button>
     </div>
 
     <section class="rail-section">

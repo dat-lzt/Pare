@@ -24,6 +24,7 @@ export interface FileRow extends FileRecord {
   outputHeight: number | null;
   deltaRatio: number | null;
   outputPath: string | null;
+  outputRoot: string | null;
   engine: string | null;
   elapsedMs: number | null;
 }
@@ -39,6 +40,7 @@ export const useBatchStore = defineStore("batch", () => {
   const outputErrorText = ref("");
   const running = ref(false);
   const activeBatchId = ref<number | null>(null);
+  const batchOutputDirs = new Map<number, string>();
   const dragging = ref(false);
   const settingsOpen = ref(false);
   const aboutOpen = ref(false);
@@ -61,6 +63,25 @@ export const useBatchStore = defineStore("batch", () => {
   );
   const retryableJobs = computed(() =>
     files.value.filter((file) => file.status === "failed" || file.status === "cancelled"),
+  );
+  const rerunnableJobs = computed(() =>
+    files.value.filter(
+      (file) =>
+        file.kind !== "other" &&
+        (file.status === "done" ||
+          file.status === "unchanged" ||
+          file.status === "first-frame" ||
+          file.status === "failed" ||
+          file.status === "cancelled"),
+    ),
+  );
+  const hasCompletedRerunnable = computed(() =>
+    rerunnableJobs.value.some(
+      (file) => file.status === "done" || file.status === "unchanged" || file.status === "first-frame",
+    ),
+  );
+  const undoableJobs = computed(() =>
+    files.value.filter((file) => !!file.outputPath && file.status !== "running"),
   );
   const canStart = computed(
     () =>
@@ -231,6 +252,7 @@ export const useBatchStore = defineStore("batch", () => {
         outputHeight: null,
         deltaRatio: null,
         outputPath: null,
+        outputRoot: null,
         engine: null,
         elapsedMs: null,
       };
@@ -255,6 +277,21 @@ export const useBatchStore = defineStore("batch", () => {
     await refreshValidation();
   }
 
+  function resetRowToWaiting(row: FileRow) {
+    row.status = "waiting";
+    row.outputBytes = null;
+    row.outputWidth = null;
+    row.outputHeight = null;
+    row.deltaRatio = null;
+    row.outputPath = null;
+    row.outputRoot = null;
+    row.engine = null;
+    row.warningCode = row.kind === "webp" && row.animated ? "ANIMATED_WEBP_PASSTHROUGH" : null;
+    row.error = null;
+    row.elapsedMs = null;
+    selected.value = selected.value.filter((item) => item !== row.id);
+  }
+
   function applyUpdate(update: FileUpdate) {
     if (activeBatchId.value != null && update.batchId !== activeBatchId.value) return;
     const row = files.value.find((file) => file.id === update.id);
@@ -265,6 +302,7 @@ export const useBatchStore = defineStore("batch", () => {
     row.outputHeight = update.outputHeight;
     row.deltaRatio = update.deltaRatio;
     row.outputPath = update.outputPath;
+    row.outputRoot = update.outputPath ? (batchOutputDirs.get(update.batchId) ?? outputDir.value) : null;
     row.engine = update.engine;
     row.warningCode = update.warningCode;
     row.error = update.error;
@@ -286,19 +324,103 @@ export const useBatchStore = defineStore("batch", () => {
     }
     setError(null);
     running.value = true;
+    const targetOut = outputDir.value;
     try {
       const batchId = await api.startBatch({
         jobs,
         settings: snapshotSettings(),
-        outputDir: outputDir.value,
+        outputDir: targetOut,
         roots: roots.value,
       });
+      batchOutputDirs.set(batchId, targetOut);
       activeBatchId.value = batchId;
     } catch (error) {
       running.value = false;
       activeBatchId.value = null;
       setError(error);
     }
+  }
+
+  async function rerun(onlyId?: string) {
+    if (running.value) return;
+    const targets = files.value.filter(
+      (file) =>
+        file.kind !== "other" &&
+        file.status !== "running" &&
+        (onlyId ? file.id === onlyId : file.status !== "waiting"),
+    );
+    if (!targets.length) return;
+    if (!outputDir.value.trim()) {
+      setError({ code: "OUTPUT_DIR_EMPTY", retryable: false });
+      return;
+    }
+    const snapshots = targets.map((row) => ({ row, copy: { ...row } }));
+    const prevSelected = [...selected.value];
+    for (const row of targets) {
+      resetRowToWaiting(row);
+    }
+    setError(null);
+    running.value = true;
+    const targetOut = outputDir.value;
+    try {
+      const batchId = await api.startBatch({
+        jobs: targets.map(toJob),
+        settings: snapshotSettings(),
+        outputDir: targetOut,
+        roots: roots.value,
+      });
+      batchOutputDirs.set(batchId, targetOut);
+      activeBatchId.value = batchId;
+    } catch (error) {
+      for (const { row, copy } of snapshots) {
+        Object.assign(row, copy);
+      }
+      selected.value = prevSelected;
+      running.value = false;
+      activeBatchId.value = null;
+      setError(error);
+    }
+  }
+
+  async function undoOutputs(onlyId?: string) {
+    if (running.value || !desktop.value) return;
+    const targets = files.value.filter(
+      (file) => !!file.outputPath && file.status !== "running" && (!onlyId || file.id === onlyId),
+    );
+    if (!targets.length) return;
+
+    const groups = new Map<string, FileRow[]>();
+    for (const row of targets) {
+      const root = (row.outputRoot || outputDir.value).trim();
+      const list = groups.get(root) ?? [];
+      list.push(row);
+      groups.set(root, list);
+    }
+
+    let firstFailure: PareError | null = null;
+    for (const [root, rows] of groups) {
+      try {
+        const paths = rows.map((row) => row.outputPath as string);
+        const res = await api.trashOutputs(root, paths);
+        const cleared = new Set([...res.trashed, ...res.missing]);
+        for (const row of rows) {
+          if (row.outputPath && cleared.has(row.outputPath)) {
+            resetRowToWaiting(row);
+          }
+        }
+        if (!firstFailure && res.failed.length > 0) {
+          firstFailure = res.failed[0].error;
+        }
+      } catch (error) {
+        if (!firstFailure) {
+          firstFailure =
+            error && typeof error === "object" && "code" in error
+              ? (error as PareError)
+              : { code: "TRASH_FAILED", retryable: true };
+        }
+      }
+    }
+    setError(firstFailure);
   }
 
   async function retry(onlyId?: string) {
@@ -315,13 +437,15 @@ export const useBatchStore = defineStore("batch", () => {
     }
     setError(null);
     running.value = true;
+    const targetOut = outputDir.value;
     try {
       const batchId = await api.retryJobs({
         jobs: targets.map(toJob),
         settings: snapshotSettings(),
-        outputDir: outputDir.value,
+        outputDir: targetOut,
         roots: roots.value,
       });
+      batchOutputDirs.set(batchId, targetOut);
       activeBatchId.value = batchId;
     } catch (error) {
       running.value = false;
@@ -455,7 +579,7 @@ export const useBatchStore = defineStore("batch", () => {
   async function init() {
     desktop.value = api.inTauri();
     if (!desktop.value) {
-      defaultOutputDir.value = "~/Documents/Pare Output";
+      defaultOutputDir.value = "~/Documents/Pare";
       outputDir.value = defaultOutputDir.value;
       return;
     }
@@ -507,6 +631,9 @@ export const useBatchStore = defineStore("batch", () => {
     canStart,
     waitingJobs,
     retryableJobs,
+    rerunnableJobs,
+    hasCompletedRerunnable,
+    undoableJobs,
     showLossy,
     jpegAlphaWarn,
     pngFromJpegWarn,
@@ -518,6 +645,10 @@ export const useBatchStore = defineStore("batch", () => {
     addPaths,
     start,
     startOne: (id: string) => start(id),
+    rerun,
+    rerunOne: (id: string) => rerun(id),
+    undoOutputs,
+    undoOne: (id: string) => undoOutputs(id),
     retry,
     retryOne: (id: string) => retry(id),
     cancel,

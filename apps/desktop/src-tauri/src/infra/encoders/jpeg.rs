@@ -16,7 +16,7 @@ pub fn run_jpegtran(
     cancel: &AtomicBool,
     timeout: Duration,
 ) -> ToolRun {
-    run_jpegtran_with_flip(engines, src, dest, FlipConfig::default(), cancel, timeout)
+    run_jpegtran_transform(engines, src, dest, &[], false, cancel, timeout)
 }
 
 pub fn run_jpegtran_with_flip(
@@ -24,6 +24,35 @@ pub fn run_jpegtran_with_flip(
     src: &Path,
     dest: &Path,
     flip: FlipConfig,
+    cancel: &AtomicBool,
+    timeout: Duration,
+) -> ToolRun {
+    let transform_args: &[&str] = if flip.horizontal && flip.vertical {
+        &["-rotate", "180"]
+    } else if flip.horizontal {
+        &["-flip", "horizontal"]
+    } else if flip.vertical {
+        &["-flip", "vertical"]
+    } else {
+        &[]
+    };
+    run_jpegtran_transform(
+        engines,
+        src,
+        dest,
+        transform_args,
+        !transform_args.is_empty(),
+        cancel,
+        timeout,
+    )
+}
+
+pub fn run_jpegtran_transform(
+    engines: &EngineSet,
+    src: &Path,
+    dest: &Path,
+    transform_args: &[&str],
+    perfect: bool,
     cancel: &AtomicBool,
     timeout: Duration,
 ) -> ToolRun {
@@ -37,12 +66,11 @@ pub fn run_jpegtran_with_flip(
         "-optimize".into(),
         "-progressive".into(),
     ];
-    if flip.horizontal && flip.vertical {
-        args.extend(["-rotate".into(), "180".into()]);
-    } else if flip.horizontal {
-        args.extend(["-flip".into(), "horizontal".into()]);
-    } else if flip.vertical {
-        args.extend(["-flip".into(), "vertical".into()]);
+    if perfect {
+        args.push("-perfect".into());
+    }
+    for arg in transform_args {
+        args.push((*arg).to_string());
     }
     args.extend([
         "-outfile".into(),

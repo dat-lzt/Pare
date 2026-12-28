@@ -134,7 +134,7 @@ pub struct EngineToggles {
     pub oxipng: bool,
     #[serde(default = "default_true")]
     pub pngquant: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub zopflipng: bool,
     #[serde(default = "default_true")]
     pub jpegtran: bool,
@@ -155,7 +155,7 @@ impl Default for EngineToggles {
         Self {
             oxipng: true,
             pngquant: true,
-            zopflipng: true,
+            zopflipng: false,
             jpegtran: true,
             jpegoptim: true,
             gifsicle: true,
@@ -282,6 +282,7 @@ mod tests {
         assert_eq!(norm.quality.value, 85);
         assert_eq!(norm.resize.mode, ResizeMode::None);
         assert!(!norm.engines.oxipng);
+        assert!(!norm.engines.zopflipng);
         assert!(norm.engines.jpegtran);
         assert!(norm.gif_first_frame);
     }
