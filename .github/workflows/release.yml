@@ -86,7 +86,30 @@ jobs:
       - name: Install macOS CLI engines via Homebrew
         if: runner.os == 'macOS'
         run: |
-          brew install webp mozjpeg jpegoptim gifsicle pngquant oxipng zopfli
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for pkg in webp mozjpeg jpegoptim gifsicle pngquant oxipng zopfli; do
+            brew install "$pkg" || true
+            if [[ "$pkg" != "mozjpeg" ]]; then
+              brew link "$pkg" >/dev/null 2>&1 || true
+            fi
+          done
+          PREFIX="$(brew --prefix)"
+          for bin in \
+            "$PREFIX/bin/cwebp" \
+            "$PREFIX/bin/gif2webp" \
+            "$PREFIX/opt/mozjpeg/bin/cjpeg" \
+            "$PREFIX/opt/mozjpeg/bin/jpegtran" \
+            "$PREFIX/bin/jpegoptim" \
+            "$PREFIX/bin/gifsicle" \
+            "$PREFIX/bin/pngquant" \
+            "$PREFIX/bin/oxipng" \
+            "$PREFIX/bin/zopflipng"
+          do
+            if [[ ! -x "$bin" ]]; then
+              echo "Missing required Homebrew engine binary: $bin" >&2
+              exit 1
+            fi
+          done
           if ! command -v svgcleaner >/dev/null 2>&1; then
             echo "Building svgcleaner from crates.io (cached by rust-cache where available)"
             cargo install svgcleaner || echo "::warning::svgcleaner build skipped; original SVG files will be copied as-is"

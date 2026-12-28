@@ -103,7 +103,31 @@ jobs:
 
       - name: Install macOS smoke engines via Homebrew
         if: runner.os == 'macOS'
-        run: brew install webp mozjpeg oxipng jpegoptim gifsicle pngquant zopfli
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          for pkg in webp mozjpeg oxipng jpegoptim gifsicle pngquant zopfli; do
+            brew install "$pkg" || true
+            if [[ "$pkg" != "mozjpeg" ]]; then
+              brew link "$pkg" >/dev/null 2>&1 || true
+            fi
+          done
+          PREFIX="$(brew --prefix)"
+          for bin in \
+            "$PREFIX/bin/cwebp" \
+            "$PREFIX/bin/gif2webp" \
+            "$PREFIX/opt/mozjpeg/bin/cjpeg" \
+            "$PREFIX/opt/mozjpeg/bin/jpegtran" \
+            "$PREFIX/bin/jpegoptim" \
+            "$PREFIX/bin/gifsicle" \
+            "$PREFIX/bin/pngquant" \
+            "$PREFIX/bin/oxipng" \
+            "$PREFIX/bin/zopflipng"
+          do
+            if [[ ! -x "$bin" ]]; then
+              echo "Missing required Homebrew engine binary: $bin" >&2
+              exit 1
+            fi
+          done
 
       - name: Run cargo clippy
         run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
