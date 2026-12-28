@@ -110,7 +110,14 @@ jobs:
 
       - name: Run fixture benchmark gate
         shell: bash
-        run: python3 scripts/bench.py || echo "::warning::One or more benchmark tools unavailable on runner"
+        run: |
+          if python3 -c "import sys" >/dev/null 2>&1; then
+            python3 scripts/bench.py || echo "::warning::One or more benchmark tools unavailable on runner"
+          elif python -c "import sys" >/dev/null 2>&1; then
+            python scripts/bench.py || echo "::warning::One or more benchmark tools unavailable on runner"
+          else
+            echo "::warning::Python interpreter not found for bench.py"
+          fi
 
       - name: Install JS dependencies
         run: pnpm install --no-frozen-lockfile
@@ -156,16 +163,23 @@ jobs:
       - name: Collect installers & SHA256SUMS
         shell: bash
         run: |
+          rm -rf dist-release dist-release.SHA256SUMS.txt
           mkdir -p dist-release
           TARGET="${{ matrix.target }}"
           BUNDLE_DIR="apps/desktop/src-tauri/target/$TARGET/release/bundle"
           find "$BUNDLE_DIR" -maxdepth 2 \( -name "*.dmg" -o -name "*.exe" -o -name "*.msi" \) -exec cp {} dist-release/ \;
           ls -la dist-release
-          if command -v sha256sum >/dev/null 2>&1; then
-            (cd dist-release && sha256sum * > SHA256SUMS.txt)
-          else
-            (cd dist-release && shasum -a 256 * > SHA256SUMS.txt)
+          if [[ -z "$(ls -A dist-release)" ]]; then
+            echo "No installer artifacts found under $BUNDLE_DIR" >&2
+            exit 1
           fi
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist-release && sha256sum * > ../dist-release.SHA256SUMS.txt)
+          else
+            (cd dist-release && shasum -a 256 * > ../dist-release.SHA256SUMS.txt)
+          fi
+          mv dist-release.SHA256SUMS.txt dist-release/SHA256SUMS.txt
+          cat dist-release/SHA256SUMS.txt
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4

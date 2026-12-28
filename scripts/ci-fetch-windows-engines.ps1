@@ -66,7 +66,7 @@ try {
   if (-not (Test-Path (Join-Path $OutDir "cjpeg.exe")) -or -not (Test-Path (Join-Path $OutDir "jpegtran.exe"))) {
     try {
       git clone --depth 1 https://github.com/mozilla/mozjpeg.git $mozDir
-      cmake -S $mozDir -B (Join-Path $mozDir "build") -DENABLE_SHARED=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF
+      cmake -S $mozDir -B (Join-Path $mozDir "build") -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_SHARED=OFF -DWITH_TURBOJPEG=OFF -DPNG_SUPPORTED=OFF
       cmake --build (Join-Path $mozDir "build") --config Release --target cjpeg-static jpegtran-static
       Copy-IfExists (Join-Path $mozDir "build\Release\cjpeg-static.exe") "cjpeg.exe" | Out-Null
       Copy-IfExists (Join-Path $mozDir "build\Release\jpegtran-static.exe") "jpegtran.exe" | Out-Null
@@ -79,7 +79,7 @@ try {
     try {
       $zopDir = Join-Path $Work "zopfli"
       git clone --depth 1 https://github.com/google/zopfli.git $zopDir
-      cmake -S $zopDir -B (Join-Path $zopDir "build") -DZOPFLI_BUILD_INSTALL=OFF
+      cmake -S $zopDir -B (Join-Path $zopDir "build") -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DZOPFLI_BUILD_INSTALL=OFF
       cmake --build (Join-Path $zopDir "build") --config Release --target zopflipng
       Copy-IfExists (Join-Path $zopDir "build\Release\zopflipng.exe") "zopflipng.exe" | Out-Null
     } catch {
