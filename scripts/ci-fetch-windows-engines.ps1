@@ -45,7 +45,17 @@ try {
     try {
       choco install gifsicle -y --no-progress
       $gs = Get-Command gifsicle -ErrorAction SilentlyContinue
-      if ($gs) { Copy-IfExists $gs.Source "gifsicle.exe" | Out-Null }
+      $copied = $false
+      if ($gs) { $copied = Copy-IfExists $gs.Source "gifsicle.exe" }
+      if (-not $copied) {
+        $chocoRoot = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { "C:\ProgramData\chocolatey" }
+        $copied = Copy-IfExists (Join-Path $chocoRoot "bin\gifsicle.exe") "gifsicle.exe"
+      }
+      if (-not $copied) {
+        $chocoRoot = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { "C:\ProgramData\chocolatey" }
+        $foundGs = Get-ChildItem -Path (Join-Path $chocoRoot "lib\gifsicle") -Recurse -Filter "gifsicle.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($foundGs) { Copy-IfExists $foundGs.FullName "gifsicle.exe" | Out-Null }
+      }
     } catch {
       Write-Warning "gifsicle install failed: $_"
     }
