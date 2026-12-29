@@ -185,7 +185,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
         <button type="button" class="btn btn-ghost" @click="store.resetSettings()">
           {{ t("resetDefaults") }}
         </button>
-        <button type="button" class="btn btn-primary" @click="close">{{ t("done") }}</button>
+        <button type="button" class="btn btn-pill btn-primary" @click="close">{{ t("done") }}</button>
       </footer>
     </div>
   </div>

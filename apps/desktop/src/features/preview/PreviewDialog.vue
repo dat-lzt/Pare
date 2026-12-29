@@ -449,11 +449,11 @@ onUnmounted(() => {
 
       <footer class="preview-foot">
         <div class="preview-zoom">
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="!naturalW" @click="zoomBy(1 / 1.25)">−</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-pill" :disabled="!naturalW" @click="zoomBy(1 / 1.25)">−</button>
           <span class="mono-num" style="min-width: 44px; text-align: center; font-size: 12px">{{ percentLabel }}</span>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="!naturalW" @click="zoomBy(1.25)">+</button>
-          <button type="button" class="btn btn-sm" :disabled="!naturalW" @click="fit">{{ t("previewFit") }}</button>
-          <button type="button" class="btn btn-sm" :disabled="!naturalW" @click="actual">{{ t("previewActual") }}</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-pill" :disabled="!naturalW" @click="zoomBy(1.25)">+</button>
+          <button type="button" class="btn btn-sm btn-pill" :disabled="!naturalW" @click="fit">{{ t("previewFit") }}</button>
+          <button type="button" class="btn btn-sm btn-pill" :disabled="!naturalW" @click="actual">{{ t("previewActualShort") }}</button>
         </div>
 
         <div class="preview-tools">
@@ -500,7 +500,7 @@ onUnmounted(() => {
           >
             {{ showingOriginal ? t("previewOriginal") : t("previewOutput") }}
           </button>
-          <button type="button" class="btn btn-sm" @click="cycleBackdrop">{{ backdropLabel }}</button>
+          <button type="button" class="btn btn-sm btn-pill" @click="cycleBackdrop">{{ backdropLabel }}</button>
         </div>
       </footer>
     </div>
@@ -619,9 +619,9 @@ onUnmounted(() => {
   height: 28px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  border: 2px solid #fff;
+  background: var(--active);
+  color: var(--on-active);
+  border: 2px solid var(--surface);
   display: grid;
   place-items: center;
 }

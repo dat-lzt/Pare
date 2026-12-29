@@ -42,50 +42,82 @@ function kindIcon(kind: Kind) {
   return kind === "other" ? "file" : "image";
 }
 
-function deltaClass(ratio: number | null) {
-  if (ratio == null || Math.round(ratio * 100) === 0) return "delta-flat";
-  return ratio < 0 ? "delta-down" : "delta-up";
+function deltaBadgeClass(ratio: number | null) {
+  if (ratio == null || Math.round(ratio * 100) === 0) return "flat";
+  return ratio < 0 ? "down" : "up";
 }
 
-function subtitle(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
+function rowMeta(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
   if (file.error) {
     return { text: formatPareError(file.error), tone: "err" };
   }
-  const parts = [file.kind.toUpperCase()];
+  const parts: string[] = [];
+  const inExt = file.kind.toUpperCase();
+  const outExt = file.outputPath ? file.outputPath.split(".").pop()?.toUpperCase() || inExt : inExt;
+  if (file.outputPath && outExt !== inExt) {
+    parts.push(`${inExt} → ${outExt}`);
+  } else {
+    parts.push(inExt);
+  }
   if (file.animated) parts.push("ANIM");
   if (file.hasAlpha && file.kind !== "jpeg") parts.push("α");
   if (file.engine) parts.push(file.engine);
+  const dims = formatDimChange(file.width, file.height, file.outputWidth, file.outputHeight);
+  if (dims !== "—") parts.push(dims);
+  if (file.status === "waiting" || file.status === "running") {
+    parts.push(formatBytes(file.inputBytes));
+  }
   if (file.warningCode) {
-    return { text: `${parts.join(" · ")} · ${warningLabel(file.warningCode)}`, tone: "warn" };
+    parts.push(warningLabel(file.warningCode));
+    return { text: parts.join(" · "), tone: "warn" };
   }
   return { text: parts.join(" · "), tone: "" };
 }
 </script>
 
 <template>
-  <section class="table-card">
-    <div class="summary-strip">
-      <div class="summary-left">
-        <strong class="mono-num">
-          {{ t("summaryTotal", { count: store.summary.total, size: formatBytes(store.summary.inputTotal) }) }}
-        </strong>
-        <span v-if="store.running" class="badge badge-info mono-num">
-          {{ t("summaryRunning", { done: store.summary.finished, total: store.summary.processableTotal }) }}
-        </span>
-        <span v-if="store.summary.done > 0" class="badge badge-success mono-num">
-          {{ t("summaryDoneCount", { count: store.summary.done }) }}
-        </span>
-        <span v-if="store.summary.unchanged > 0" class="badge mono-num">
-          {{ t("summaryUnchangedCount", { count: store.summary.unchanged }) }}
-        </span>
-        <span v-if="store.summary.failed > 0" class="badge badge-danger mono-num">
-          {{ t("summaryFailedCount", { count: store.summary.failed }) }}
-        </span>
-        <span v-if="store.summary.cancelled > 0" class="badge mono-num">
-          {{ t("summaryCancelledCount", { count: store.summary.cancelled }) }}
-        </span>
+  <section class="queue-board">
+    <div class="sub-toolbar">
+      <div class="sub-toolbar-left">
+        <div class="filter-pills" role="tablist">
+          <button
+            type="button"
+            class="filter-pill"
+            :class="{ active: store.queueFilter === 'all' }"
+            @click="store.queueFilter = 'all'"
+          >
+            {{ t("filterAll", { count: store.filterCounts.all }) }}
+          </button>
+          <button
+            type="button"
+            class="filter-pill"
+            :class="{ active: store.queueFilter === 'done' }"
+            @click="store.queueFilter = 'done'"
+          >
+            {{ t("filterDone", { count: store.filterCounts.done }) }}
+          </button>
+          <button
+            type="button"
+            class="filter-pill danger-text"
+            :class="{ active: store.queueFilter === 'failed' }"
+            @click="store.queueFilter = 'failed'"
+          >
+            {{ t("filterFailed", { count: store.filterCounts.failed }) }}
+          </button>
+        </div>
+
+        <label v-if="downloadable.length > 0" class="select-all-chip" :title="t('checkTitle')">
+          <input
+            type="checkbox"
+            class="check-box"
+            :checked="allChecked"
+            @change="store.toggleAllDownloadable(($event.target as HTMLInputElement).checked)"
+          />
+          <span>{{ t("selectAll") }}</span>
+        </label>
       </div>
-      <div class="summary-right">
+
+      <div class="sub-toolbar-right">
         <span v-if="store.summary.larger > 0" class="larger-text mono-num">
           {{ t("summaryLarger", { count: store.summary.larger }) }}
         </span>
@@ -95,7 +127,7 @@ function subtitle(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
         <button
           v-if="!store.running && store.undoableJobs.length > 0"
           type="button"
-          class="btn btn-sm"
+          class="btn btn-pill btn-sm"
           @click="store.undoOutputs()"
         >
           <AppIcon name="undo" :size="12" />
@@ -104,184 +136,176 @@ function subtitle(file: FileRow): { text: string; tone: "" | "err" | "warn" } {
         <button
           v-if="!store.running && store.hasCompletedRerunnable"
           type="button"
-          class="btn btn-sm"
+          class="btn btn-pill btn-sm"
           @click="store.rerun()"
         >
           <AppIcon name="retry" :size="12" />
           {{ t("rerunAll", { count: store.rerunnableJobs.length }) }}
         </button>
         <button
-          v-else-if="!store.running && store.retryableJobs.length > 0"
+          v-if="!store.running && store.retryableJobs.length > 0"
           type="button"
-          class="btn btn-sm"
+          class="btn btn-pill btn-sm btn-danger"
           @click="store.retry()"
         >
           <AppIcon name="retry" :size="12" />
           {{ t("retryFailed", { count: store.retryableJobs.length }) }}
         </button>
+        <button
+          type="button"
+          class="btn btn-pill btn-sm"
+          :disabled="!store.desktop"
+          @click="store.pickFiles()"
+        >
+          + {{ t("addMore") }}
+        </button>
       </div>
     </div>
 
-    <div v-if="store.running" class="progress-track" aria-label="Progress">
+    <div v-if="store.running" class="progress-track queue-progress" aria-label="Progress">
       <div class="progress-fill" :style="{ width: `${store.summary.progressPct}%` }" />
     </div>
 
-    <div class="table-scroll">
-      <table class="queue-table">
-        <thead>
-          <tr>
-            <th class="col-check">
-              <input
-                type="checkbox"
-                class="check-box"
-                :title="t('checkTitle')"
-                :checked="allChecked"
-                :disabled="!downloadable.length"
-                @change="store.toggleAllDownloadable(($event.target as HTMLInputElement).checked)"
-              />
-            </th>
-            <th>{{ t("colFile") }}</th>
-            <th class="col-dims">{{ t("colDims") }}</th>
-            <th class="col-size">{{ t("colInput") }}</th>
-            <th class="col-size">{{ t("colResult") }}</th>
-            <th class="col-delta">{{ t("colDelta") }}</th>
-            <th class="col-status">{{ t("colStatus") }}</th>
-            <th class="col-actions">{{ t("colActions") }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="file in store.files" :key="file.id">
-            <td class="col-check">
-              <input
-                type="checkbox"
-                class="check-box"
-                :disabled="!file.outputPath"
-                :checked="!!file.outputPath && store.selected.includes(file.id)"
-                @change="store.toggleSelected(file.id, ($event.target as HTMLInputElement).checked)"
-              />
-            </td>
-            <td>
-              <div class="file-cell">
-                <button
-                  type="button"
-                  class="thumb-btn"
-                  :disabled="file.kind === 'other'"
-                  :title="file.kind !== 'other' ? t('previewOpenHint') : undefined"
-                  @click="emit('preview', file.id)"
-                >
-                  <img v-if="thumbs.get(file.inputPath)" :src="thumbs.get(file.inputPath)" alt="" />
-                  <AppIcon v-else :name="kindIcon(file.kind)" :size="14" />
-                </button>
-                <div class="file-meta">
-                  <button
-                    type="button"
-                    class="file-open"
-                    :disabled="file.kind === 'other'"
-                    :title="file.relativePath"
-                    @click="emit('preview', file.id)"
-                  >
-                    {{ file.relativePath }}
-                  </button>
-                  <span class="file-sub" :class="subtitle(file).tone" :title="subtitle(file).text">
-                    {{ subtitle(file).text }}
-                  </span>
-                </div>
-              </div>
-            </td>
-            <td class="dims-cell mono-num" :title="formatDimChange(file.width, file.height, file.outputWidth, file.outputHeight)">
-              {{ formatDimChange(file.width, file.height, file.outputWidth, file.outputHeight) }}
-            </td>
-            <td class="num-cell mono-num">{{ formatBytes(file.inputBytes) }}</td>
-            <td class="num-cell mono-num">{{ formatBytes(file.outputBytes) }}</td>
-            <td class="num-cell mono-num" :class="deltaClass(file.deltaRatio)">
+    <div class="queue-list">
+      <article
+        v-for="file in store.filteredFiles"
+        :key="file.id"
+        class="queue-row"
+        :class="{ running: file.status === 'running', failed: file.status === 'failed' }"
+      >
+        <button
+          type="button"
+          class="thumb-btn"
+          :class="{ 'thumb-err': file.status === 'failed' }"
+          :disabled="file.kind === 'other'"
+          :title="file.kind !== 'other' ? t('previewOpenHint') : undefined"
+          @click="emit('preview', file.id)"
+        >
+          <img v-if="thumbs.get(file.inputPath)" :src="thumbs.get(file.inputPath)" alt="" />
+          <AppIcon v-else :name="kindIcon(file.kind)" :size="15" />
+        </button>
+
+        <div class="row-info">
+          <button
+            type="button"
+            class="file-open"
+            :disabled="file.kind === 'other'"
+            :title="file.relativePath"
+            @click="emit('preview', file.id)"
+          >
+            {{ file.relativePath }}
+          </button>
+          <span class="file-sub mono-num" :class="rowMeta(file).tone" :title="rowMeta(file).text">
+            {{ rowMeta(file).text }}
+          </span>
+        </div>
+
+        <div class="row-tail">
+          <!-- Secondary actions: revealed on row hover or keyboard focus-within so dimensions never clip -->
+          <div class="row-secondary-actions">
+            <button
+              v-if="file.outputPath && !store.running"
+              type="button"
+              class="row-btn"
+              :title="t('rowRerun')"
+              @click="store.rerunOne(file.id)"
+            >
+              {{ t("rowRerun") }}
+            </button>
+            <button
+              v-if="file.outputPath && !store.running"
+              type="button"
+              class="row-btn"
+              :title="t('rowUndo')"
+              @click="store.undoOne(file.id)"
+            >
+              {{ t("rowUndo") }}
+            </button>
+            <button
+              v-if="file.outputPath"
+              type="button"
+              class="row-btn icon-only"
+              :title="t('rowReveal')"
+              :aria-label="t('rowReveal')"
+              @click="store.revealOutputFile(file.id)"
+            >
+              <AppIcon name="folder" :size="12" />
+            </button>
+            <button
+              v-if="file.outputPath"
+              type="button"
+              class="row-btn icon-only"
+              :title="t('rowSave')"
+              :aria-label="t('rowSave')"
+              @click="store.downloadOne(file.id)"
+            >
+              <AppIcon name="download" :size="12" />
+            </button>
+            <button
+              type="button"
+              class="row-btn icon-only danger"
+              :disabled="file.status === 'running'"
+              :title="t('rowRemove')"
+              :aria-label="t('rowRemove')"
+              @click="store.remove(file.id)"
+            >
+              <AppIcon name="x" :size="12" />
+            </button>
+          </div>
+
+          <!-- Always-visible primary row action -->
+          <button
+            v-if="file.status === 'waiting' && file.kind !== 'other' && !store.running"
+            type="button"
+            class="row-btn pill-action"
+            @click="store.startOne(file.id)"
+          >
+            {{ t("rowStart") }}
+          </button>
+          <button
+            v-else-if="(file.status === 'failed' || file.status === 'cancelled') && !store.running"
+            type="button"
+            class="row-btn pill-action primary"
+            @click="store.retryOne(file.id)"
+          >
+            {{ t("rowRetry") }}
+          </button>
+          <button
+            v-else-if="file.outputPath && !store.running"
+            type="button"
+            class="row-btn pill-action"
+            :title="t('rowCompare')"
+            @click="emit('preview', file.id)"
+          >
+            {{ t("rowCompare") }}
+          </button>
+
+          <!-- Output size delta or status badge -->
+          <div v-if="file.outputBytes != null && file.status !== 'unchanged' && file.status !== 'running'" class="row-delta mono-num">
+            <span class="row-size-pair">
+              <span class="size-in">{{ formatBytes(file.inputBytes) }}</span>
+              <span class="size-arrow">→</span>
+              <strong>{{ formatBytes(file.outputBytes) }}</strong>
+            </span>
+            <span class="delta-pill" :class="deltaBadgeClass(file.deltaRatio)">
               {{ formatDelta(file.deltaRatio) }}
-            </td>
-            <td>
-              <span class="status-pill" :class="file.status">
-                <AppIcon :name="statusIcon(file.status)" :size="12" :class="{ spin: file.status === 'running' }" />
-                {{ statusLabel(file.status) }}
-              </span>
-            </td>
-            <td class="col-actions">
-              <div class="row-actions">
-                <button
-                  v-if="file.status === 'waiting' && file.kind !== 'other' && !store.running"
-                  type="button"
-                  class="row-btn primary"
-                  @click="store.startOne(file.id)"
-                >
-                  {{ t("rowStart") }}
-                </button>
-                <button
-                  v-if="(file.status === 'failed' || file.status === 'cancelled') && !store.running"
-                  type="button"
-                  class="row-btn primary"
-                  @click="store.retryOne(file.id)"
-                >
-                  {{ t("rowRetry") }}
-                </button>
-                <button
-                  v-if="file.outputPath && !store.running"
-                  type="button"
-                  class="row-btn"
-                  :title="t('rowCompare')"
-                  @click="emit('preview', file.id)"
-                >
-                  {{ t("rowCompare") }}
-                </button>
-                <button
-                  v-if="file.outputPath && !store.running"
-                  type="button"
-                  class="row-btn"
-                  :title="t('rowRerun')"
-                  @click="store.rerunOne(file.id)"
-                >
-                  {{ t("rowRerun") }}
-                </button>
-                <button
-                  v-if="file.outputPath && !store.running"
-                  type="button"
-                  class="row-btn"
-                  :title="t('rowUndo')"
-                  @click="store.undoOne(file.id)"
-                >
-                  {{ t("rowUndo") }}
-                </button>
-                <button
-                  v-if="file.outputPath"
-                  type="button"
-                  class="row-btn icon-only"
-                  :title="t('rowReveal')"
-                  :aria-label="t('rowReveal')"
-                  @click="store.revealOutputFile(file.id)"
-                >
-                  <AppIcon name="folder" :size="12" />
-                </button>
-                <button
-                  v-if="file.outputPath"
-                  type="button"
-                  class="row-btn icon-only"
-                  :title="t('rowSave')"
-                  :aria-label="t('rowSave')"
-                  @click="store.downloadOne(file.id)"
-                >
-                  <AppIcon name="download" :size="12" />
-                </button>
-                <button
-                  type="button"
-                  class="row-btn icon-only danger"
-                  :disabled="file.status === 'running'"
-                  :title="t('rowRemove')"
-                  :aria-label="t('rowRemove')"
-                  @click="store.remove(file.id)"
-                >
-                  <AppIcon name="x" :size="12" />
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </span>
+          </div>
+          <span v-else class="status-pill-chip" :class="file.status">
+            <AppIcon v-if="file.status === 'running'" :name="statusIcon(file.status)" :size="11" class="spin" />
+            {{ statusLabel(file.status) }}
+          </span>
+
+          <!-- Right-aligned export selection checkbox -->
+          <input
+            type="checkbox"
+            class="check-box row-check"
+            :disabled="!file.outputPath"
+            :checked="!!file.outputPath && store.selected.includes(file.id)"
+            @change="store.toggleSelected(file.id, ($event.target as HTMLInputElement).checked)"
+          />
+        </div>
+      </article>
     </div>
   </section>
 </template>

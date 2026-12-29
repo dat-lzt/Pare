@@ -12,11 +12,13 @@ import FileTable from "./features/workbench/FileTable.vue";
 import OutputBar from "./features/workbench/OutputBar.vue";
 import PreflightBanner from "./features/workbench/PreflightBanner.vue";
 import { t } from "./i18n";
+import { isMacOS } from "./lib/platform";
 import { useBatchStore } from "./stores/batch";
 import markUrl from "./assets/mark.png";
 
 const store = useBatchStore();
 const previewId = ref("");
+const macos = isMacOS();
 
 useThemeAndLocale(
   computed(() => store.settings.appearance),
@@ -41,28 +43,59 @@ function openPreview(id: string) {
   if (!row || row.kind === "other") return;
   previewId.value = id;
 }
+
+const activeTab = computed(() => {
+  if (store.settingsOpen) return "settings";
+  if (store.aboutOpen) return "about";
+  return "workbench";
+});
 </script>
 
 <template>
-  <main class="shell">
-    <header class="topbar">
-      <div class="brand">
+  <main class="shell" :class="{ 'is-macos': macos }">
+    <div v-if="macos" class="titlebar-strip" data-tauri-drag-region aria-hidden="true" />
+
+    <header class="topbar" data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
         <img class="brand-mark" :src="markUrl" alt="" />
         <strong>Pare</strong>
-        <span class="badge">
-          <AppIcon name="shield" :size="11" />
-          {{ t("privacyPill") }}
-        </span>
       </div>
-      <div class="topbar-actions">
-        <button type="button" class="btn btn-ghost" @click="store.settingsOpen = true">
-          <AppIcon name="gear" :size="14" />
+
+      <nav class="nav-pill" :aria-label="t('privacyPill')">
+        <button
+          type="button"
+          class="nav-pill-btn"
+          :class="{ active: activeTab === 'workbench' }"
+          @click="
+            store.settingsOpen = false;
+            store.aboutOpen = false;
+          "
+        >
+          {{ t("workbench") }}
+        </button>
+        <button
+          type="button"
+          class="nav-pill-btn"
+          :class="{ active: activeTab === 'settings' }"
+          @click="store.settingsOpen = true"
+        >
           {{ t("settings") }}
         </button>
-        <button type="button" class="btn btn-ghost" @click="store.aboutOpen = true">
-          <AppIcon name="info" :size="14" />
+        <button
+          type="button"
+          class="nav-pill-btn"
+          :class="{ active: activeTab === 'about' }"
+          @click="store.aboutOpen = true"
+        >
           {{ t("about") }}
         </button>
+      </nav>
+
+      <div class="topbar-status">
+        <span class="status-chip">
+          <span class="dot dot-ok" />
+          <span>{{ t("privacyPill") }}</span>
+        </span>
       </div>
     </header>
 
@@ -77,6 +110,31 @@ function openPreview(id: string) {
           <DropZone compact />
           <FileTable @preview="openPreview" />
         </template>
+
+        <div v-if="store.exportToast" class="export-toast" role="status" aria-live="polite">
+          <AppIcon name="check" :size="14" class="export-toast-icon" />
+          <span class="export-toast-text truncate">
+            {{ t("exportToastDone", { count: store.exportToast.count, name: store.exportToast.fileName }) }}
+            <template v-if="store.exportToast.savedBytes > 0">
+              · {{ t("exportToastSaved", { size: store.exportToast.savedLabel }) }}
+            </template>
+          </span>
+          <button
+            type="button"
+            class="export-toast-btn"
+            @click="store.revealExportedZip()"
+          >
+            {{ macos ? t("revealInFinder") : t("revealInExplorer") }}
+          </button>
+          <button
+            type="button"
+            class="export-toast-close"
+            :aria-label="t('close')"
+            @click="store.dismissExportToast()"
+          >
+            <AppIcon name="x" :size="12" />
+          </button>
+        </div>
       </div>
 
       <ControlRail />

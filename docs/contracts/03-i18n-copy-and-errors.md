@@ -115,3 +115,23 @@
 | `default` | 默认输出位置 | Default output folder |
 | `autoSibling` | 已自动设为旁边的「{name}」 | Auto-set to sibling "{name}" |
 | `manual` | 已手动指定输出位置（可恢复自动） | Custom output folder (reset available) |
+
+---
+
+## 七、v3.0 工作台增量键（筛选、拖拽预览、导出轻提示）
+
+| 键名 | `zh-CN` | `en` |
+| :--- | :--- | :--- |
+| `dropReleaseTitle` | 松开鼠标，立即加入队列 | Release to add to queue |
+| `dropRulePreview` | 将按当前规则处理：{rule} | Will process with: {rule} |
+| `workbench` | 工作台 | Workbench |
+| `selectAll` | 全选 | All |
+| `filterAll` / `filterDone` / `filterFailed` | 全部 / 完成 / 失败 `{count}` | All / Done / Failed `{count}` |
+| `addMore` | 继续添加 | Add more |
+| `exportToastDone` | 已导出 {count} 张至「{name}」 | Exported {count} image(s) to "{name}" |
+| `exportToastSaved` | 省下 {size} | saved {size} |
+| `revealInFinder` / `revealInExplorer` | 在 Finder / 资源管理器 中显示 | Show in Finder / Explorer |
+| `openedInFinder` / `openedInExplorer` | 已在 Finder / 资源管理器 中打开 | Opened in Finder / Explorer |
+| `zipExportedCount` | 已导出 ZIP ({count}) | Exported ZIP ({count}) |
+| `rerunAllFooter` | 重新运行 ({count}) | Rerun ({count}) |
+| `previewActualShort` | 1:1 | 1:1 |

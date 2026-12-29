@@ -1,0 +1,19 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Pare",
+        "width": 1080,
+        "height": 720,
+        "minWidth": 860,
+        "minHeight": 580,
+        "resizable": true,
+        "dragDropEnabled": true,
+        "acceptFirstMouse": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ]
+  }
+}

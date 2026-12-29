@@ -14,7 +14,17 @@ import {
 } from "@pare/contracts";
 import * as api from "../lib/api";
 import { formatPareError } from "../lib/errors";
-import { fileBaseName } from "../lib/format";
+import { formatBytes, fileBaseName } from "../lib/format";
+
+export type QueueFilter = "all" | "done" | "failed";
+
+export interface ExportToast {
+  count: number;
+  path: string;
+  fileName: string;
+  savedBytes: number;
+  savedLabel: string;
+}
 
 export interface FileRow extends FileRecord {
   id: string;
@@ -50,6 +60,48 @@ export const useBatchStore = defineStore("batch", () => {
   const desktop = ref(api.inTauri());
   const selected = ref<string[]>([]);
   const zipSessions = ref<string[]>([]);
+  const queueFilter = ref<QueueFilter>("all");
+  const exportToast = ref<ExportToast | null>(null);
+  const lastExportedCount = ref<number | null>(null);
+  const folderOpenedHint = ref(false);
+  let exportToastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const filterCounts = computed(() => {
+    let done = 0;
+    let failed = 0;
+    for (const file of files.value) {
+      if (file.status === "done" || file.status === "unchanged" || file.status === "first-frame") {
+        done += 1;
+      } else if (file.status === "failed" || file.status === "cancelled" || file.status === "unsupported") {
+        failed += 1;
+      }
+    }
+    return { all: files.value.length, done, failed };
+  });
+
+  const filteredFiles = computed(() => {
+    if (queueFilter.value === "done") {
+      return files.value.filter(
+        (file) => file.status === "done" || file.status === "unchanged" || file.status === "first-frame",
+      );
+    }
+    if (queueFilter.value === "failed") {
+      return files.value.filter(
+        (file) => file.status === "failed" || file.status === "cancelled" || file.status === "unsupported",
+      );
+    }
+    return files.value;
+  });
+
+  function clearExportFeedback() {
+    exportToast.value = null;
+    lastExportedCount.value = null;
+    folderOpenedHint.value = false;
+    if (exportToastTimer) {
+      clearTimeout(exportToastTimer);
+      exportToastTimer = undefined;
+    }
+  }
 
   const missingEngines = computed(() => engines.value.filter((item) => !item.available));
   const engineMap = computed(() => {
@@ -323,6 +375,7 @@ export const useBatchStore = defineStore("batch", () => {
       return;
     }
     setError(null);
+    clearExportFeedback();
     running.value = true;
     const targetOut = outputDir.value;
     try {
@@ -360,6 +413,7 @@ export const useBatchStore = defineStore("batch", () => {
       resetRowToWaiting(row);
     }
     setError(null);
+    clearExportFeedback();
     running.value = true;
     const targetOut = outputDir.value;
     try {
@@ -480,6 +534,8 @@ export const useBatchStore = defineStore("batch", () => {
     roots.value = [];
     selected.value = [];
     zipSessions.value = [];
+    queueFilter.value = "all";
+    clearExportFeedback();
     if (outputMode.value === "autoSibling") {
       outputDir.value = defaultOutputDir.value;
       outputMode.value = "default";
@@ -524,13 +580,33 @@ export const useBatchStore = defineStore("batch", () => {
   }
 
   function toggleSelected(id: string, on: boolean) {
+    lastExportedCount.value = null;
     selected.value = on
       ? Array.from(new Set([...selected.value, id]))
       : selected.value.filter((item) => item !== id);
   }
 
   function toggleAllDownloadable(on: boolean) {
+    lastExportedCount.value = null;
     selected.value = on ? files.value.filter((f) => f.outputPath).map((f) => f.id) : [];
+  }
+
+  async function revealExportedZip() {
+    if (!exportToast.value?.path) return;
+    try {
+      await api.revealPath(exportToast.value.path);
+      folderOpenedHint.value = true;
+    } catch (error) {
+      setError(error);
+    }
+  }
+
+  function dismissExportToast() {
+    exportToast.value = null;
+    if (exportToastTimer) {
+      clearTimeout(exportToastTimer);
+      exportToastTimer = undefined;
+    }
   }
 
   async function downloadOne(id: string) {
@@ -560,6 +636,26 @@ export const useBatchStore = defineStore("batch", () => {
           name: file.relativePath.replace(/\.[^/.]+$/, "") + "." + (file.outputPath!.split(".").pop() || "bin"),
         })),
       );
+      let savedBytes = 0;
+      for (const file of chosen) {
+        if (file.deltaRatio != null && file.deltaRatio < 0 && file.outputBytes != null) {
+          savedBytes += file.inputBytes - file.outputBytes;
+        }
+      }
+      lastExportedCount.value = chosen.length;
+      folderOpenedHint.value = false;
+      exportToast.value = {
+        count: chosen.length,
+        path: dest,
+        fileName: fileBaseName(dest),
+        savedBytes,
+        savedLabel: formatBytes(savedBytes),
+      };
+      if (exportToastTimer) clearTimeout(exportToastTimer);
+      exportToastTimer = setTimeout(() => {
+        exportToast.value = null;
+        exportToastTimer = undefined;
+      }, 9000);
     } catch (error) {
       setError(error);
     }
@@ -618,6 +714,12 @@ export const useBatchStore = defineStore("batch", () => {
     outputErrorText,
     autoHintName,
     selected,
+    queueFilter,
+    filterCounts,
+    filteredFiles,
+    exportToast,
+    lastExportedCount,
+    folderOpenedHint,
     running,
     dragging,
     settingsOpen,
@@ -658,6 +760,8 @@ export const useBatchStore = defineStore("batch", () => {
     resetOutput,
     openOutputDir,
     revealOutputFile,
+    revealExportedZip,
+    dismissExportToast,
     toggleSelected,
     toggleAllDownloadable,
     downloadOne,

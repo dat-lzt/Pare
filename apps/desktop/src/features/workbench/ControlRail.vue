@@ -8,7 +8,16 @@ import { useBatchStore } from "../../stores/batch";
 
 const store = useBatchStore();
 const engineGroups = useEngineGroups();
-const enginesOpen = ref(true);
+const enginesOpen = ref(false);
+
+const engineReadySummary = computed(() => {
+  if (store.engines.length > 0) {
+    const ok = store.engines.filter((item) => item.available).length;
+    return `${ok} / ${store.engines.length}`;
+  }
+  const vals = Object.values(store.settings.engines);
+  return `${vals.filter(Boolean).length} / ${vals.length}`;
+});
 const resizeMenuOpen = ref(false);
 const resizeWrap = ref<HTMLElement | null>(null);
 
@@ -481,11 +490,17 @@ onUnmounted(() => {
         @click="enginesOpen = !enginesOpen"
       >
         <span>{{ t("engines") }}</span>
-        <AppIcon
-          name="chevron"
-          :size="14"
-          :style="{ transform: enginesOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 120ms ease-out' }"
-        />
+        <span style="display: inline-flex; align-items: center; gap: 6px">
+          <span class="mono-num engine-ready-pill">
+            <span class="dot dot-ok" />
+            {{ engineReadySummary }}
+          </span>
+          <AppIcon
+            name="chevron"
+            :size="14"
+            :style="{ transform: enginesOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 120ms ease-out' }"
+          />
+        </span>
       </button>
       <div v-show="enginesOpen" style="display: flex; flex-direction: column; gap: 4px">
         <template v-for="group in engineGroups" :key="group.title">

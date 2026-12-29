@@ -62,7 +62,7 @@ onUnmounted(() => window.removeEventListener("keydown", onKey));
       </div>
 
       <footer class="about-foot">
-        <button type="button" class="btn btn-primary" @click="close">{{ t("close") }}</button>
+        <button type="button" class="btn btn-pill btn-primary" @click="close">{{ t("close") }}</button>
       </footer>
     </div>
   </div>
