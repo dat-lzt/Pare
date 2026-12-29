@@ -109,4 +109,27 @@ mod tests {
         assert_eq!(res_w.width, Some(96));
         assert_eq!(res_w.height, Some(48));
     }
+
+    #[test]
+    fn preview_enforces_format_missing_and_25mb_limit() {
+        let dir = TempDir::new("preview-limits").unwrap();
+        assert_eq!(read_preview(&dir.path().join("missing.png")).unwrap_err().code, ErrorCode::FileNotFound);
+
+        let txt = dir.path().join("note.txt");
+        fs::write(&txt, b"hi").unwrap();
+        assert_eq!(read_preview(&txt).unwrap_err().code, ErrorCode::PreviewUnsupported);
+
+        let huge = dir.path().join("huge.png");
+        let f = fs::File::create(&huge).unwrap();
+        f.set_len(MAX_PREVIEW_BYTES + 1).unwrap();
+        assert_eq!(read_preview(&huge).unwrap_err().code, ErrorCode::PreviewTooLarge);
+
+        let unicode_dir = dir.path().join("中文 目录");
+        fs::create_dir_all(&unicode_dir).unwrap();
+        let img = unicode_dir.join("封面 图.png");
+        image::RgbImage::from_pixel(16, 12, image::Rgb([100, 150, 200])).save(&img).unwrap();
+        let ok = read_preview(&img).unwrap();
+        assert_eq!(ok.mime, "image/png");
+        assert_eq!((ok.width, ok.height), (Some(16), Some(12)));
+    }
 }

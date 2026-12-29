@@ -9,6 +9,7 @@
 本仓是 **Pare** 的研发仓，接口契约与代码实现以本仓为准（见 [`.kb.json`](.kb.json) 与 [`docs/contracts/`](docs/contracts/)）。产品 PRD、视觉规范 `DESIGN.md` 与 Stitch 原型快照由维护者知识库（项目 ID：`pare`）统一管理。
 
 - **定位方式**：按 `KB_ROOT` 环境变量 → `~/.config/lzt-kb/config.json` → 同级目录 `../lzt-knowledge` 顺序查找；命中后，涉及产品规则、新页面、交互或视觉改动时，先运行 `kb context pare` 或读取对应 `projects/pare/` 目录。
+- **标准流程真源**：跨项目六阶段闭环、Stitch 双向同步铁律与 L0–L3 精细测试标准统一见本地知识库 `ai/sop-dev-and-testing-gates.md`；本文件仅固化 **Pare** 本仓具体命令、分层与产品红线。
 - **降级规则**：若当前环境未配置本地知识库，仅依据本仓 [`docs/contracts/`](docs/contracts/)、现有 `apps/desktop/src/styles/tokens.css`、组件与公开文档链接（如有）继续研发，并在交付说明中注明「未读取私有知识库，涉及 PRD/视觉变动请人工核对」。
 - **回写闭环**：当已合入的改动变更了需求状态、交互口径或 Stitch 页面且本地存在知识库时，同步更新知识库 `projects/pare/` 中对应文档的 `status` / `updated` 字段（不再在本仓重建 `.stitch/`）。
 
@@ -16,8 +17,8 @@
 
 ## 一、标准研发流程（不可跳步）
 
-1. **PRD 与设计对齐（知识库 `projects/pare/`）**
-   - 先核对知识库中的 `prd/`、`design/DESIGN.md` 与 `stitch/`（未配置本地知识库时按降级规则先查本仓契约与 `tokens.css`）。
+1. **PRD 与设计对齐（知识库 `projects/pare/` + Stitch 双向同步）**
+   - 先核对知识库中的 `prd/`、`design/DESIGN.md` 与 `stitch/`（未配置本地知识库时按降级规则先查本仓契约与 `tokens.css`）；**修改 Stitch 前必须先读取最新 `DESIGN.md` 与 `04-screen-state-matrix.md`，避免纯视觉改版与已落地功能脱节**。
    - **压缩引擎 / 编码参数改动强制走基准门闩**：必须用真实夹具样图集合（照片 JPEG、透明 PNG、带字截图 PNG、动画 GIF、静态/动画 WebP、无尺寸 SVG、已最优小 PNG）验证体积变化、像素尺寸、解码正确性与耗时；无收益或破坏画质的改动直接标注「已废弃 / 不开发」。
    - **格式流水线独立成模约束**：每个编码/优化引擎适配必须独立成模块，仅共享纯领域结构、参数校验与可中断进程执行器；严禁跨格式拼装胶水代码（例如先有损压缩再转码）。
 2. **契约先行（[`docs/contracts/02-ipc-contract.md`](docs/contracts/02-ipc-contract.md)）**
@@ -32,7 +33,8 @@
    - **Vue 前端（`apps/desktop/src/`）**：`features/ → components/ → composables/ → stores/ → lib/ → i18n/ + styles/`，复用 `tokens.css` 语义变量，`messages/zh-CN.json` 与 `messages/en.json` 同步更新（严禁繁体中文）。
 4. **真实引擎联调 + 回归验收**
    - 涉及外部 CLI 引擎、文件 I/O、IPC 载荷或跨平台路径的改动，**必须跑真实引擎夹具测试**，禁止仅靠 mock 或静默跳过断言通过。
-   - 提交前必须执行 `bash scripts/check.sh`（涵盖 `cargo test`、`cargo clippy`、`vue-tsc --noEmit`、`eslint`、`vitest`、`vite build`）。
+   - 提交前必须执行 `bash scripts/check.sh`（涵盖 IPC 命令、`ErrorCode`、双语占位符与繁体字扫描、`cargo test`、`cargo clippy`、`vue-tsc --noEmit`、`eslint`、`vitest`、`vite build`）。
+   - 改动 UI 布局、主题、弹窗或交互态后，必须运行 `pnpm ui-smoke`（Playwright 驱动本机 Chrome 校验 `W1 / W1b / W3 / W3b / W4 / W5` × 深浅色 × `1080×720` / `860×580` 无溢出、无裁切、无控制台报错及真实 10 引擎清单），并目视核对截图。
    - 改了窗口可见行为，必须在桌面窗口里实际点一遍（macOS 为 WKWebView，不是 Chromium；Windows 为 WebView2）。
 
 ---
@@ -104,6 +106,9 @@ pnpm --filter @pare/desktop tauri dev
 
 # 一键质量门闩
 bash scripts/check.sh
+
+# Playwright UI 视觉与布局回归（先 build）
+pnpm --filter @pare/desktop build && pnpm ui-smoke
 
 # 本地引擎收集与样图基准
 python3 scripts/stage-engines.py --source auto

@@ -100,6 +100,10 @@ withDefaults(
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M12 2v20" />
     </template>
+    <template v-else-if="name === 'split-arrows'">
+      <path d="m9 8-4 4 4 4" />
+      <path d="m15 8 4 4-4 4" />
+    </template>
     <template v-else-if="name === 'flip-h'">
       <path d="M12 3v18" stroke-dasharray="2 2.5" />
       <path d="M8 7 3 12l5 5V7Z" />

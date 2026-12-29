@@ -424,7 +424,7 @@ onUnmounted(() => {
           />
           <div class="split-line" :style="{ left: `${splitPct}%` }" @pointerdown="onSplitHandleDown">
             <div class="split-handle">
-              <AppIcon name="split" :size="13" />
+              <AppIcon name="split-arrows" :size="14" />
             </div>
           </div>
           <span class="stage-tag left">{{ t("previewOriginal") }}</span>

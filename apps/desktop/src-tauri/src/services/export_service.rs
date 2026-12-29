@@ -162,4 +162,40 @@ mod tests {
         assert_eq!(called.len(), 1);
         assert!(outside_file.is_file());
     }
+
+    #[test]
+    fn save_copy_and_export_zip_deduplicate_entries() {
+        let base = TempDir::new("export-it").unwrap();
+        let src1 = base.path().join("a.png");
+        let src2 = base.path().join("b.png");
+        fs::write(&src1, b"alpha").unwrap();
+        fs::write(&src2, b"beta").unwrap();
+
+        let missing = base.path().join("missing.png");
+        assert_eq!(save_copy(&missing, &base.path().join("out.png")).unwrap_err().code, ErrorCode::FileNotFound);
+
+        let copied = base.path().join("sub/copy.png");
+        save_copy(&src1, &copied).unwrap();
+        assert_eq!(fs::read(&copied).unwrap(), b"alpha");
+
+        let zip_dest = base.path().join("Pare.zip");
+        export_zip(
+            &zip_dest,
+            &[
+                ZipEntry { path: src1.to_string_lossy().to_string(), name: "dir/dup.png".to_string() },
+                ZipEntry { path: src2.to_string_lossy().to_string(), name: "dir/dup.png".to_string() },
+            ],
+        )
+        .unwrap();
+
+        let f = fs::File::open(&zip_dest).unwrap();
+        let mut archive = zip::ZipArchive::new(f).unwrap();
+        assert_eq!(archive.len(), 2);
+        let mut names = Vec::new();
+        for i in 0..archive.len() {
+            names.push(archive.by_index(i).unwrap().name().to_string());
+        }
+        names.sort();
+        assert_eq!(names, vec!["dir/dup-2.png", "dir/dup.png"]);
+    }
 }

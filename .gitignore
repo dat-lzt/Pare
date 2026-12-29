@@ -6,3 +6,4 @@ apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/resources/engines/
 .DS_Store
 *.log
+tmp/

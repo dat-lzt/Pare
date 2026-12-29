@@ -195,3 +195,85 @@ fn push_error_record(path: &Path, error: PareError, out: &mut Vec<FileRecord>) {
         error: Some(error),
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+
+    #[test]
+    fn inspect_dir_suggests_sibling_and_skips_hidden_noise() {
+        let dir = TempDir::new("inspect-dir").unwrap();
+        let folder = dir.path().join("Photos");
+        fs::create_dir_all(folder.join("__MACOSX")).unwrap();
+        fs::create_dir_all(folder.join("sub")).unwrap();
+        fs::write(folder.join(".DS_Store"), b"noise").unwrap();
+        fs::write(folder.join(".hidden.png"), b"noise").unwrap();
+        fs::write(folder.join("Thumbs.db"), b"noise").unwrap();
+        fs::write(folder.join("__MACOSX/ghost.png"), b"noise").unwrap();
+        fs::write(folder.join("note.txt"), b"hello").unwrap();
+        let good = folder.join("sub/cover.png");
+        image::RgbImage::from_pixel(12, 8, image::Rgb([10, 20, 30])).save(&good).unwrap();
+
+        let svc = InspectService::new();
+        let res = svc.inspect_paths(&[folder.to_string_lossy().to_string()]);
+        assert_eq!(res.suggested_output.as_deref(), Some(dir.path().join("Photos-pare").to_string_lossy().as_ref()));
+        assert_eq!(res.files.len(), 2);
+
+        let note = res.files.iter().find(|f| f.relative_path == "note.txt").unwrap();
+        assert_eq!(note.kind, Kind::Other);
+        assert_eq!(note.error.as_ref().unwrap().code, ErrorCode::UnsupportedFormat);
+
+        let cover = res.files.iter().find(|f| f.relative_path == "sub/cover.png").unwrap();
+        assert_eq!(cover.kind, Kind::Png);
+        assert_eq!((cover.width, cover.height), (Some(12), Some(8)));
+    }
+
+    #[test]
+    fn inspect_zip_tracks_and_cleans_session_temp_dirs() {
+        let dir = TempDir::new("inspect-zip").unwrap();
+        let png = dir.path().join("item.png");
+        image::RgbImage::from_pixel(10, 10, image::Rgb([255, 0, 0])).save(&png).unwrap();
+        let zip_path = dir.path().join("pack.zip");
+        {
+            let file = fs::File::create(&zip_path).unwrap();
+            let mut zw = zip::ZipWriter::new(file);
+            zw.start_file("nested/item.png", SimpleFileOptions::default()).unwrap();
+            zw.write_all(&fs::read(&png).unwrap()).unwrap();
+            zw.finish().unwrap();
+        }
+
+        let svc = InspectService::new();
+        let res = svc.inspect_paths(&[zip_path.to_string_lossy().to_string()]);
+        assert_eq!(res.zip_session_ids.len(), 1);
+        assert_eq!(res.files.len(), 1);
+        assert_eq!(res.files[0].relative_path, "nested/item.png");
+        let extracted_root = PathBuf::from(&res.roots[0]);
+        assert!(extracted_root.is_dir());
+
+        svc.cleanup_sessions(&res.zip_session_ids);
+        assert!(!extracted_root.exists());
+    }
+
+    #[test]
+    fn inspect_multi_dir_omits_suggestion_and_reports_corrupt_zip() {
+        let dir = TempDir::new("inspect-multi").unwrap();
+        let d1 = dir.path().join("a");
+        let d2 = dir.path().join("b");
+        fs::create_dir_all(&d1).unwrap();
+        fs::create_dir_all(&d2).unwrap();
+        let bad_zip = dir.path().join("broken.zip");
+        fs::write(&bad_zip, b"not a zip archive").unwrap();
+
+        let svc = InspectService::new();
+        let res = svc.inspect_paths(&[
+            d1.to_string_lossy().to_string(),
+            d2.to_string_lossy().to_string(),
+            bad_zip.to_string_lossy().to_string(),
+        ]);
+        assert!(res.suggested_output.is_none());
+        assert_eq!(res.files.len(), 1);
+        assert_eq!(res.files[0].error.as_ref().unwrap().code, ErrorCode::ZipOpenFailed);
+    }
+}

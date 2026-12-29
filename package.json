@@ -10,8 +10,12 @@
     "test": "pnpm --filter @pare/desktop test",
     "stage-engines": "python3 scripts/stage-engines.py --source auto --verify",
     "bench": "python3 scripts/bench.py",
+    "ui-smoke": "node scripts/ui-smoke.mjs",
     "check": "bash scripts/check.sh",
     "dist": "PATH=\"$HOME/.cargo/bin:$PATH\" pnpm --filter @pare/desktop tauri build && bash scripts/make-dmg.sh"
   },
-  "packageManager": "pnpm@10.5.2+sha1.ca68c0441df195b7e2992f1d1cb12fb731f82d78"
+  "packageManager": "pnpm@10.5.2+sha1.ca68c0441df195b7e2992f1d1cb12fb731f82d78",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
 }
